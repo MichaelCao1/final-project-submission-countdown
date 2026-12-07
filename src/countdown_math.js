@@ -1,0 +1,258 @@
+/**
+ * Pure Countdown, Drop Probability, Combo Tier, Eviction & Trajectory Math.
+ * ZERO 'three' imports, ZERO browser globals — directly testable under `node --test`.
+ */
+
+export const MAX_APPLES = 24;
+export const MAX_HALVES = 10;
+export const GIANT_APPLE_CHANCE = 0.08;
+export const TAP_SPLIT_CHANCE = 0.35;
+export const BULLET_TIME_DURATION = 2.4;
+export const BULLET_TIME_SCALE = 0.085;
+export const GIANT_CHUNK_MIN = 5;
+export const GIANT_CHUNK_MAX = 6;
+
+export const BAR_CONFIG = Object.freeze({
+  centerY: -0.78,
+  radius: 0.24,
+  barLeftX: -3.55,
+  barRightX: 2.75,
+  barWidth: 6.30,
+  treeX: 3.78,
+  treeBaseY: -1.04,
+  surfaceY: -0.54,
+  clockY: 1.48,
+});
+
+const WEEKDAYS = Object.freeze([
+  '星期日',
+  '星期一',
+  '星期二',
+  '星期三',
+  '星期四',
+  '星期五',
+  '星期六',
+]);
+
+const COMBO_TIERS = Object.freeze([
+  Object.freeze({ colorHex: '#e5f6ff', glowHex: '#5ac8fa' }), // 0..9   Ice Pearl
+  Object.freeze({ colorHex: '#ffd60a', glowHex: '#ff9f0a' }), // 10..19 Apple Gold
+  Object.freeze({ colorHex: '#ff6961', glowHex: '#ff375f' }), // 20..29 Solar Coral
+  Object.freeze({ colorHex: '#bf5af2', glowHex: '#da8fff' }), // 30..39 Prism Violet
+  Object.freeze({ colorHex: '#5ac8fa', glowHex: '#ffd60a' }), // 40+    Aurora Cyan-Gold
+]);
+
+function pad2(n) {
+  return n < 10 ? '0' + n : String(n);
+}
+
+function clamp(v, lo, hi) {
+  return Math.max(lo, Math.min(hi, v));
+}
+
+/**
+ * Computes today's countdown to 23:59:00.000 local time (00:00:00 -> 23:59:00).
+ * @param {number|Date} [nowMs=Date.now()]
+ */
+export function computeCountdown(nowMs = Date.now()) {
+  const ms =
+    nowMs instanceof Date
+      ? nowMs.getTime()
+      : Number.isFinite(nowMs)
+        ? nowMs
+        : Date.now();
+
+  const now = new Date(ms);
+  const year = now.getFullYear();
+  const month = now.getMonth();
+  const day = now.getDate();
+
+  const startOfDayMs = new Date(year, month, day, 0, 0, 0, 0).getTime();
+  const targetMs = new Date(year, month, day, 23, 59, 0, 0).getTime();
+
+  const totalSpanMs = Math.max(1, targetMs - startOfDayMs);
+  const rawRemainingMs = targetMs - ms;
+  const isReached = rawRemainingMs <= 0;
+  const remainingMs = Math.max(0, rawRemainingMs);
+  const elapsedMs = clamp(ms - startOfDayMs, 0, totalSpanMs);
+
+  const progressRatio = clamp(elapsedMs / totalSpanMs, 0, 1);
+  const progressPct = progressRatio * 100;
+
+  const totalSec = isReached ? 0 : Math.ceil(remainingMs / 1000);
+  const hrs = Math.floor(totalSec / 3600);
+  const mins = Math.floor((totalSec % 3600) / 60);
+  const secs = totalSec % 60;
+
+  const hStr = pad2(hrs);
+  const mStr = pad2(mins);
+  const sStr = pad2(secs);
+
+  const isFinalHour = !isReached && remainingMs <= 3600 * 1000;
+
+  const dateLabel = `${year}年${month + 1}月${day}日 ${WEEKDAYS[now.getDay()]}`;
+  const clockLabel = `当前 ${pad2(now.getHours())}:${pad2(now.getMinutes())}:${pad2(now.getSeconds())}`;
+
+  let statusLabel;
+  if (isReached) {
+    statusLabel = '今日 23:59 已到达，晚安';
+  } else if (hrs === 0 && mins < 10) {
+    statusLabel = `距离今日结束还剩 ${mins > 0 ? mins + ' 分 ' : ''}${secs} 秒`;
+  } else if (hrs === 0) {
+    statusLabel = `今日还剩 ${mins} 分钟 · 已走过 ${progressPct.toFixed(1)}%`;
+  } else {
+    statusLabel = `距离今日结束还剩 ${hrs} 小时 ${mins} 分钟 · 已走过 ${progressPct.toFixed(1)}%`;
+  }
+
+  return {
+    hrs,
+    mins,
+    secs,
+    hStr,
+    mStr,
+    sStr,
+    remainingMs,
+    elapsedMs,
+    progressRatio,
+    progressPct,
+    isFinalHour,
+    isReached,
+    dateLabel,
+    clockLabel,
+    statusLabel,
+  };
+}
+
+/**
+ * Rolls what apple drops from the tree.
+ * ALWAYS returns a whole apple (`isSplit: false` ALWAYS off the tree!).
+ * Low probability (GIANT_APPLE_CHANCE = 0.08, or guaranteed when forceGiant) spawns a Giant Apple.
+ * Regular variants are weighted: ~62% ruby, ~22% silver, ~16% jade.
+ */
+export function rollTreeDrop({ forceGiant = false, rng = Math.random } = {}) {
+  const sample = typeof rng === 'function' ? rng() : Math.random();
+  const r = clamp(Number.isFinite(sample) ? sample : 0.5, 0, 0.999999999);
+
+  if (forceGiant || r < GIANT_APPLE_CHANCE) {
+    return {
+      isSplit: false,
+      isGiant: true,
+      variant: 'giant',
+    };
+  }
+
+  const normalized = clamp(
+    (r - GIANT_APPLE_CHANCE) / (1 - GIANT_APPLE_CHANCE),
+    0,
+    1
+  );
+
+  let variant;
+  if (normalized < 0.62) {
+    variant = 'ruby';
+  } else if (normalized < 0.84) {
+    variant = 'silver';
+  } else {
+    variant = 'jade';
+  }
+
+  return {
+    isSplit: false,
+    isGiant: false,
+    variant,
+  };
+}
+
+/**
+ * Computes Fruit Ninja Giant Apple Bullet-Time combo tier, colors & milestone punch.
+ * Color shifts every 10 hits; milestone triggers strictly on positive multiples of 10.
+ */
+export function computeComboTier(combo) {
+  const c = Math.max(0, Math.floor(Number.isFinite(combo) ? combo : 0));
+  const rawTier = Math.floor(c / 10);
+  const tierIndex = Math.min(COMBO_TIERS.length - 1, rawTier);
+  const isMilestone = c > 0 && c % 10 === 0;
+  const palette = COMBO_TIERS[tierIndex];
+
+  const baseGrowth = Math.min(0.45, rawTier * 0.09 + (c % 10) * 0.008);
+  const scaleFactor = 1.0 + baseGrowth + (isMilestone ? 0.16 : 0);
+
+  return {
+    combo: c,
+    tierIndex,
+    isMilestone,
+    colorHex: palette.colorHex,
+    glowHex: palette.glowHex,
+    scaleFactor,
+  };
+}
+
+/**
+ * Returns how many oldest active items must be retired so activeCount + incomingCount <= maxCap.
+ */
+export function planEvictions(activeCount, incomingCount, maxCap) {
+  const active = Math.max(0, Math.floor(Number.isFinite(activeCount) ? activeCount : 0));
+  const incoming = Math.max(0, Math.floor(Number.isFinite(incomingCount) ? incomingCount : 0));
+  const cap = Math.max(0, Math.floor(Number.isFinite(maxCap) ? maxCap : 0));
+  const overflow = active + incoming - cap;
+  return Math.max(0, Math.min(active, overflow));
+}
+
+/**
+ * Solves exact parabolic horizontal velocity `vx` and `flightTime` to travel
+ * from (spawnX, spawnY) to (targetX, targetY) under downward acceleration `|gravity|`
+ * given `initialVy` (+Y up). Guarded against negative discriminants & non-finite inputs.
+ */
+export function computeLaunchVelocity(
+  spawnX,
+  spawnY,
+  targetX,
+  targetY,
+  initialVy = 4.2,
+  gravity = -13.5
+) {
+  const sx = Number.isFinite(spawnX) ? spawnX : 0;
+  const sy = Number.isFinite(spawnY) ? spawnY : 0;
+  const tx = Number.isFinite(targetX) ? targetX : 0;
+  const ty = Number.isFinite(targetY) ? targetY : 0;
+  const vy = Number.isFinite(initialVy) ? initialVy : 4.2;
+  const g = Math.max(0.01, Math.abs(Number.isFinite(gravity) && gravity !== 0 ? gravity : 13.5));
+
+  const dy = ty - sy;
+  const disc = vy * vy - 2 * g * dy;
+
+  let flightTime;
+  if (disc >= 0) {
+    flightTime = (vy + Math.sqrt(disc)) / g;
+  } else {
+    // Target is higher than apex for given initialVy; fall back smoothly to apex + vertical travel estimate
+    flightTime = Math.max(Math.abs(vy) / g, Math.sqrt((2 * Math.abs(dy)) / g));
+  }
+
+  flightTime = Math.max(0.15, Number.isFinite(flightTime) ? flightTime : 0.6);
+  const vx = (tx - sx) / flightTime;
+
+  return {
+    vx: Number.isFinite(vx) ? vx : 0,
+    vy,
+    flightTime,
+  };
+}
+
+/**
+ * Clamps camera zoom factor to [0.72, 1.45].
+ */
+export function clampZoom(z) {
+  if (!Number.isFinite(z)) return 1.0;
+  return clamp(z, 0.72, 1.45);
+}
+
+/**
+ * Clamps bounded studio orbit angles: yaw in [-0.55, 0.55], pitch in [-0.24, 0.36].
+ */
+export function clampOrbit(yaw, pitch) {
+  return {
+    yaw: clamp(Number.isFinite(yaw) ? yaw : 0, -0.55, 0.55),
+    pitch: clamp(Number.isFinite(pitch) ? pitch : 0, -0.24, 0.36),
+  };
+}
