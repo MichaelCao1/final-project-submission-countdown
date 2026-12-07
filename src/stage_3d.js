@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { BAR_CONFIG } from './countdown_math.js';
+import { BAR_CONFIG, evaluateTreeIdlePulse } from './countdown_math.js';
 
 /**
  * Full 3D Cupertino Obsidian Dark Liquid Glass Holiday Stage:
@@ -1568,6 +1568,51 @@ export function createStage3D(scene, bakedAssets) {
   let treeSquash = 0;
   let treeSquashVel = 0;
 
+  // 10s Idle Christmas Tree Nudge Animation state (zero per-frame allocations)
+  let treeIdleSec = 0;
+  const _idlePulseOut = {
+    active: false,
+    scaleXZ: 1.0,
+    scaleY: 1.0,
+    starBoost: 0.0,
+    swayOffset: 0.0,
+  };
+  let prefersReducedMotion = false;
+  let reducedMotionMql = null;
+  const onReducedMotionChange = (e) => {
+    prefersReducedMotion = Boolean(e.matches);
+  };
+  if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
+    reducedMotionMql = window.matchMedia('(prefers-reduced-motion: reduce)');
+    prefersReducedMotion = Boolean(reducedMotionMql.matches);
+    if (typeof reducedMotionMql.addEventListener === 'function') {
+      reducedMotionMql.addEventListener('change', onReducedMotionChange);
+    }
+  }
+
+  function resetTreeIdle() {
+    treeIdleSec = 0;
+    _idlePulseOut.active = false;
+    _idlePulseOut.scaleXZ = 1.0;
+    _idlePulseOut.scaleY = 1.0;
+    _idlePulseOut.starBoost = 0.0;
+    _idlePulseOut.swayOffset = 0.0;
+  }
+
+  function setTreeIdleSeconds(sec) {
+    treeIdleSec = Math.max(0, Number.isFinite(sec) ? sec : 0);
+    evaluateTreeIdlePulse(treeIdleSec, _idlePulseOut);
+  }
+
+  function getTreeIdleState() {
+    return {
+      treeIdleSec,
+      active: _idlePulseOut.active,
+      scaleXZ: _idlePulseOut.scaleXZ,
+      scaleY: _idlePulseOut.scaleY,
+    };
+  }
+
   /* --------------------------------------------------------------------------
      PUBLIC METHODS
   -------------------------------------------------------------------------- */
@@ -1584,6 +1629,7 @@ export function createStage3D(scene, bakedAssets) {
   }
 
   function pickTreeSlot() {
+    resetTreeIdle();
     treeSwayGroup.updateWorldMatrix(true, true);
     for (let attempt = 0; attempt < treeSlots.length; attempt++) {
       const idx = (nextPickCursor + attempt) % treeSlots.length;
@@ -1618,6 +1664,7 @@ export function createStage3D(scene, bakedAssets) {
   }
 
   function impulseTree(dir = 1) {
+    resetTreeIdle();
     const sign = dir >= 0 ? 1 : -1;
     treeSwayVel += sign * 1.65;
     treeSquashVel += 1.45;
@@ -1651,6 +1698,9 @@ export function createStage3D(scene, bakedAssets) {
 
   function setChargeGlow(amount) {
     chargeGlowTarget = clamp(Number.isFinite(amount) ? amount : 0, 0, 1);
+    if (chargeGlowTarget > 0.01) {
+      resetTreeIdle();
+    }
   }
 
   function setPortraitMode(isPortrait) {
@@ -1876,17 +1926,28 @@ export function createStage3D(scene, bakedAssets) {
     treeSquashVel += squashAcc * scaledDt;
     treeSquash += treeSquashVel * scaledDt;
 
-    treeSwayGroup.rotation.z = clamp(treeSwayAngle + breeze + chargeTremor, -0.26, 0.26);
+    // 10s idle nudge: if user stays still or hasn't clicked the Christmas tree for 10s,
+    // pop slightly bigger then shrink back down periodically to playfully invite a click!
+    if (timeScale >= 0.5 && chargeGlowTarget <= 0.01) {
+      treeIdleSec += safeDt;
+    }
+    evaluateTreeIdlePulse(treeIdleSec, _idlePulseOut);
+    const idleScaleXZ = prefersReducedMotion ? 1.0 : _idlePulseOut.scaleXZ;
+    const idleScaleY = prefersReducedMotion ? 1.0 : _idlePulseOut.scaleY;
+    const idleSway = prefersReducedMotion ? 0.0 : _idlePulseOut.swayOffset;
+    const idleStarBoost = _idlePulseOut.starBoost;
+
+    treeSwayGroup.rotation.z = clamp(treeSwayAngle + breeze + chargeTremor + idleSway, -0.26, 0.26);
     const sy = 1.0 + clamp(treeSquash * 0.06, -0.09, 0.11);
     const sxz = 1.0 / Math.sqrt(Math.max(0.75, sy));
-    treeSwayGroup.scale.set(sxz, sy, sxz);
+    treeSwayGroup.scale.set(sxz * idleScaleXZ, sy * idleScaleY, sxz * idleScaleXZ);
 
     // Subtle holiday star rotation & warm golden shimmer
-    const starPulse = 1.0 + Math.sin(tSec * 2.6) * 0.06;
+    const starPulse = 1.0 + Math.sin(tSec * 2.6) * 0.06 + idleStarBoost * 0.24;
     starTopperGroup.rotation.y = Math.sin(tSec * 0.65) * 0.28;
-    starMat.emissiveIntensity = 1.38 + Math.sin(tSec * 2.6) * 0.24 + chargeGlowSmooth * 0.6;
+    starMat.emissiveIntensity = 1.38 + Math.sin(tSec * 2.6) * 0.24 + chargeGlowSmooth * 0.6 + idleStarBoost * 0.9;
     starHaloSprite.scale.set(0.90 * starPulse, 0.90 * starPulse, 1.0);
-    starHaloMat.opacity = 0.66 + Math.sin(tSec * 2.6) * 0.10;
+    starHaloMat.opacity = clamp(0.66 + Math.sin(tSec * 2.6) * 0.10 + idleStarBoost * 0.22, 0, 1);
 
     // Gentle holiday fairy-light twinkle across the 4 phase-grouped materials & beads
     fairyMats[0].emissiveIntensity = 1.15 + 0.55 * (0.5 + 0.5 * Math.sin(tSec * 2.8));
@@ -1935,6 +1996,9 @@ export function createStage3D(scene, bakedAssets) {
   }
 
   function dispose() {
+    if (reducedMotionMql && typeof reducedMotionMql.removeEventListener === 'function') {
+      reducedMotionMql.removeEventListener('change', onReducedMotionChange);
+    }
     scene.remove(group);
     for (let i = 0; i < disposables.length; i++) {
       disposables[i].dispose();
@@ -1951,6 +2015,9 @@ export function createStage3D(scene, bakedAssets) {
     impulseTree,
     impulseBar,
     setChargeGlow,
+    resetTreeIdle,
+    setTreeIdleSeconds,
+    getTreeIdleState,
     setPortraitMode,
     getClockY,
     updateCountdownDigits,

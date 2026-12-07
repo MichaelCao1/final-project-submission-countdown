@@ -595,6 +595,7 @@ async function boot() {
   // Expose QA & Look-Dev Debug Bridge
   function getCombinedState() {
     const pState = physics.getState();
+    const idleState = typeof stage3D.getTreeIdleState === 'function' ? stage3D.getTreeIdleState() : null;
     return {
       ...pState,
       theme: 'dark',
@@ -606,6 +607,9 @@ async function boot() {
       scamBannerText,
       isPortrait,
       clockY: typeof stage3D.getClockY === 'function' ? stage3D.getClockY() : BAR_CONFIG.clockY,
+      treeIdleSec: idleState ? idleState.treeIdleSec : 0,
+      treeIdlePulseActive: idleState ? idleState.active : false,
+      treeIdleScaleY: idleState ? idleState.scaleY : 1.0,
       soundEnabled: audio.isEnabled(),
       countdown: lastCountdown,
       scale: perf.scale,
@@ -647,6 +651,12 @@ async function boot() {
     },
     resetCamera() {
       physics.resetCamera();
+      return getCombinedState();
+    },
+    triggerTreeIdlePulse(idleSec = 10.16) {
+      if (typeof stage3D.setTreeIdleSeconds === 'function') {
+        stage3D.setTreeIdleSeconds(idleSec);
+      }
       return getCombinedState();
     },
     getPerf() {

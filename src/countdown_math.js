@@ -16,6 +16,9 @@ export const BULLET_TIME_DURATION = 2.4;
 export const BULLET_TIME_SCALE = 0.085;
 export const GIANT_CHUNK_MIN = 5;
 export const GIANT_CHUNK_MAX = 6;
+export const TREE_IDLE_DELAY_SEC = 10.0;
+export const TREE_IDLE_REPEAT_SEC = 4.6;
+export const TREE_IDLE_PULSE_DUR_SEC = 0.64;
 
 export const BAR_CONFIG = Object.freeze({
   centerY: -0.78,
@@ -303,4 +306,73 @@ export function clampOrbit(yaw, pitch) {
     yaw: clamp(Number.isFinite(yaw) ? yaw : 0, -0.55, 0.55),
     pitch: clamp(Number.isFinite(pitch) ? pitch : 0, -0.24, 0.36),
   };
+}
+
+/**
+ * Evaluates the playful Christmas tree idle nudge animation after 10s of
+ * inactivity / not clicking the tree: sudden snappy scale-up ("突然变大一点"),
+ * quick elastic shrink dip ("然后缩小一下"), and smooth damped settle back to 1.0.
+ * Writes into optional pre-allocated `out` object for zero per-frame GC.
+ */
+export function evaluateTreeIdlePulse(idleSec, out) {
+  const res = out || {
+    active: false,
+    scaleXZ: 1.0,
+    scaleY: 1.0,
+    starBoost: 0.0,
+    swayOffset: 0.0,
+  };
+
+  if (!Number.isFinite(idleSec) || idleSec < TREE_IDLE_DELAY_SEC) {
+    res.active = false;
+    res.scaleXZ = 1.0;
+    res.scaleY = 1.0;
+    res.starBoost = 0.0;
+    res.swayOffset = 0.0;
+    return res;
+  }
+
+  const sinceStart = idleSec - TREE_IDLE_DELAY_SEC;
+  const cyclePos = sinceStart % TREE_IDLE_REPEAT_SEC;
+
+  if (cyclePos >= TREE_IDLE_PULSE_DUR_SEC) {
+    res.active = false;
+    res.scaleXZ = 1.0;
+    res.scaleY = 1.0;
+    res.starBoost = 0.0;
+    res.swayOffset = 0.0;
+    return res;
+  }
+
+  const u = clamp(cyclePos / TREE_IDLE_PULSE_DUR_SEC, 0, 1);
+  res.active = true;
+
+  if (u <= 0.28) {
+    // Phase 1: sudden pop bigger (1.0 -> 1.13 XZ / 1.16 Y)
+    const t = u / 0.28;
+    const p = 1.0 - (1.0 - t) * (1.0 - t) * (1.0 - t);
+    res.scaleXZ = 1.0 + 0.13 * p;
+    res.scaleY = 1.0 + 0.16 * p;
+    res.starBoost = 0.95 * p;
+    res.swayOffset = 0.045 * p;
+  } else if (u <= 0.60) {
+    // Phase 2: quick shrink dip below rest (1.13/1.16 -> 0.91/0.89)
+    const t = (u - 0.28) / 0.32;
+    const s = t * t * (3.0 - 2.0 * t);
+    res.scaleXZ = 1.13 + (0.91 - 1.13) * s;
+    res.scaleY = 1.16 + (0.89 - 1.16) * s;
+    res.starBoost = 0.95 * (1.0 - s * 0.72);
+    res.swayOffset = 0.045 + (-0.032 - 0.045) * s;
+  } else {
+    // Phase 3: damped elastic settle back to 1.0 (0.91/0.89 -> 1.00)
+    const t = (u - 0.60) / 0.40;
+    const s = 1.0 - (1.0 - t) * (1.0 - t);
+    const microRebound = Math.sin(t * Math.PI) * 0.022;
+    res.scaleXZ = 0.91 + (1.0 - 0.91) * s + microRebound;
+    res.scaleY = 0.89 + (1.0 - 0.89) * s + microRebound * 1.15;
+    res.starBoost = 0.266 * (1.0 - t);
+    res.swayOffset = -0.032 * (1.0 - s);
+  }
+
+  return res;
 }

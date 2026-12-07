@@ -14,6 +14,9 @@ import {
   BULLET_TIME_SCALE,
   GIANT_CHUNK_MIN,
   GIANT_CHUNK_MAX,
+  TREE_IDLE_DELAY_SEC,
+  TREE_IDLE_REPEAT_SEC,
+  TREE_IDLE_PULSE_DUR_SEC,
   BAR_CONFIG,
   computeCountdown,
   rollTreeDrop,
@@ -22,6 +25,7 @@ import {
   computeLaunchVelocity,
   clampZoom,
   clampOrbit,
+  evaluateTreeIdlePulse,
 } from '../src/countdown_math.js';
 
 function localMs(year, month1, day, h, m, s, ms = 0) {
@@ -410,4 +414,47 @@ test('computeLaunchVelocity, clampZoom, clampOrbit invariants (zero NaN)', () =>
   const nanOrbit = clampOrbit(Number.NaN, Number.NEGATIVE_INFINITY);
   assert.ok(Number.isFinite(nanOrbit.yaw) && nanOrbit.yaw === 0);
   assert.ok(Number.isFinite(nanOrbit.pitch) && nanOrbit.pitch === 0);
+});
+
+test('evaluateTreeIdlePulse: inactive before 10s, pops bigger then shrinks back, repeats periodically', () => {
+  assert.equal(TREE_IDLE_DELAY_SEC, 10.0);
+  assert.ok(TREE_IDLE_REPEAT_SEC > TREE_IDLE_PULSE_DUR_SEC);
+
+  // Silent before 10 seconds and for invalid/negative values
+  for (const t of [-5, 0, 5.0, 9.99, Number.NaN]) {
+    const s = evaluateTreeIdlePulse(t);
+    assert.equal(s.active, false);
+    assert.equal(s.scaleXZ, 1.0);
+    assert.equal(s.scaleY, 1.0);
+    assert.equal(s.starBoost, 0.0);
+  }
+
+  // Phase 1 (~10.17s): suddenly pops noticeably larger than 1.0
+  const pop = evaluateTreeIdlePulse(TREE_IDLE_DELAY_SEC + TREE_IDLE_PULSE_DUR_SEC * 0.27);
+  assert.equal(pop.active, true);
+  assert.ok(pop.scaleXZ > 1.11, `expected scaleXZ > 1.11, got ${pop.scaleXZ}`);
+  assert.ok(pop.scaleY > 1.14, `expected scaleY > 1.14, got ${pop.scaleY}`);
+  assert.ok(pop.starBoost > 0.8);
+
+  // Phase 2 (~10.38s): shrinks cleanly below 1.0
+  const shrink = evaluateTreeIdlePulse(TREE_IDLE_DELAY_SEC + TREE_IDLE_PULSE_DUR_SEC * 0.59);
+  assert.equal(shrink.active, true);
+  assert.ok(shrink.scaleXZ < 0.94, `expected scaleXZ < 0.94, got ${shrink.scaleXZ}`);
+  assert.ok(shrink.scaleY < 0.92, `expected scaleY < 0.92, got ${shrink.scaleY}`);
+
+  // Quiet rest interval after pulse ends
+  const rest = evaluateTreeIdlePulse(TREE_IDLE_DELAY_SEC + TREE_IDLE_PULSE_DUR_SEC + 0.1);
+  assert.equal(rest.active, false);
+  assert.equal(rest.scaleXZ, 1.0);
+  assert.equal(rest.scaleY, 1.0);
+
+  // Repeats cleanly on next cycle and supports zero-allocation reuse of `out`
+  const reusable = { active: false, scaleXZ: 1, scaleY: 1, starBoost: 0, swayOffset: 0 };
+  const repeatPop = evaluateTreeIdlePulse(
+    TREE_IDLE_DELAY_SEC + TREE_IDLE_REPEAT_SEC + TREE_IDLE_PULSE_DUR_SEC * 0.27,
+    reusable
+  );
+  assert.equal(repeatPop, reusable);
+  assert.equal(repeatPop.active, true);
+  assert.ok(repeatPop.scaleY > 1.14);
 });
