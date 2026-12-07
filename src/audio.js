@@ -662,6 +662,426 @@ export function createAudioEngine() {
     }
   }
 
+  function playGiftRattle() {
+    const ctx = getReadyContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+
+    // Three playful crisp gift-box shake/tap rattles
+    const taps = [
+      { dt: 0.0, noiseHz: 1950, toneHz: 460, endHz: 395, gain: 0.075 },
+      { dt: 0.052, noiseHz: 2450, toneHz: 540, endHz: 470, gain: 0.088 },
+      { dt: 0.098, noiseHz: 2150, toneHz: 490, endHz: 420, gain: 0.068 },
+    ];
+
+    for (let i = 0; i < taps.length; i++) {
+      const tap = taps[i];
+      const t = now + tap.dt;
+
+      const noise = ctx.createBufferSource();
+      noise.buffer = noiseBuffer;
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.setValueAtTime(tap.noiseHz, t);
+      bp.Q.setValueAtTime(4.2, t);
+
+      const ng = ctx.createGain();
+      ng.gain.setValueAtTime(0.0001, t);
+      ng.gain.linearRampToValueAtTime(tap.gain, t + 0.003);
+      ng.gain.exponentialRampToValueAtTime(0.0001, t + 0.036);
+
+      noise.connect(bp);
+      bp.connect(ng);
+      connectVoice(ng, 0.9, 0.22);
+      noise.start(t);
+      noise.stop(t + 0.044);
+
+      const osc = ctx.createOscillator();
+      const og = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(tap.toneHz, t);
+      osc.frequency.exponentialRampToValueAtTime(tap.endHz, t + 0.034);
+      og.gain.setValueAtTime(0.0001, t);
+      og.gain.linearRampToValueAtTime(tap.gain * 0.72, t + 0.004);
+      og.gain.exponentialRampToValueAtTime(0.0001, t + 0.048);
+
+      osc.connect(og);
+      connectVoice(og, 0.85, 0.26);
+      osc.start(t);
+      osc.stop(t + 0.056);
+    }
+
+    // Subtle festive bell trinket jingle inside the box
+    const jingleFreqs = [2637.02, 3135.96];
+    for (let i = 0; i < jingleFreqs.length; i++) {
+      const t = now + 0.045 + i * 0.038;
+      const bell = ctx.createOscillator();
+      const bg = ctx.createGain();
+      bell.type = 'sine';
+      bell.frequency.setValueAtTime(jingleFreqs[i], t);
+      bg.gain.setValueAtTime(0.0001, t);
+      bg.gain.linearRampToValueAtTime(0.022, t + 0.003);
+      bg.gain.exponentialRampToValueAtTime(0.0001, t + 0.095);
+      bell.connect(bg);
+      connectVoice(bg, 0.75, 0.42);
+      bell.start(t);
+      bell.stop(t + 0.11);
+    }
+  }
+
+  function playGiftPop() {
+    const ctx = getReadyContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+
+    // 1. Crisp festive champagne-cork pop
+    const popOsc = ctx.createOscillator();
+    const popGain = ctx.createGain();
+    popOsc.type = 'sine';
+    popOsc.frequency.setValueAtTime(195, now);
+    popOsc.frequency.exponentialRampToValueAtTime(640, now + 0.018);
+    popOsc.frequency.exponentialRampToValueAtTime(138, now + 0.072);
+
+    popGain.gain.setValueAtTime(0.0001, now);
+    popGain.gain.linearRampToValueAtTime(0.24, now + 0.004);
+    popGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.11);
+
+    popOsc.connect(popGain);
+    connectVoice(popGain, 1.0, 0.28);
+    popOsc.start(now);
+    popOsc.stop(now + 0.125);
+
+    // 2. Confetti burst air puff + light paper flutter
+    const puff = ctx.createBufferSource();
+    puff.buffer = noiseBuffer;
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.Q.setValueAtTime(1.5, now);
+    bp.frequency.setValueAtTime(2600, now);
+    bp.frequency.exponentialRampToValueAtTime(5400, now + 0.11);
+
+    const pg = ctx.createGain();
+    pg.gain.setValueAtTime(0.0001, now);
+    pg.gain.linearRampToValueAtTime(0.15, now + 0.006);
+    pg.gain.exponentialRampToValueAtTime(0.0001, now + 0.22);
+
+    puff.connect(bp);
+    bp.connect(pg);
+    connectVoice(pg, 0.88, 0.42);
+    puff.start(now);
+    puff.stop(now + 0.25);
+
+    // 3. Glittering holiday crystal chime cascade
+    const glitterNotes = [1174.66, 1479.98, 1760.0, 2349.32, 2959.96];
+    for (let i = 0; i < glitterNotes.length; i++) {
+      const t = now + 0.015 + i * 0.028;
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = i % 2 === 0 ? 'sine' : 'triangle';
+      osc.frequency.setValueAtTime(glitterNotes[i], t);
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(0.056 - i * 0.006, t + 0.005);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.42);
+      osc.connect(g);
+      connectVoice(g, 0.78, 0.65);
+      osc.start(t);
+      osc.stop(t + 0.46);
+    }
+  }
+
+  function playFireworkLaunch() {
+    const ctx = getReadyContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+
+    // Rising airy rocket propulsion swoosh
+    const noise = ctx.createBufferSource();
+    noise.buffer = noiseBuffer;
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.Q.setValueAtTime(3.0, now);
+    bp.frequency.setValueAtTime(880, now);
+    bp.frequency.exponentialRampToValueAtTime(4400, now + 0.38);
+
+    const ng = ctx.createGain();
+    ng.gain.setValueAtTime(0.0001, now);
+    ng.gain.linearRampToValueAtTime(0.095, now + 0.07);
+    ng.gain.exponentialRampToValueAtTime(0.0001, now + 0.41);
+
+    noise.connect(bp);
+    bp.connect(ng);
+    connectVoice(ng, 0.82, 0.42);
+    noise.start(now);
+    noise.stop(now + 0.43);
+
+    // Bright whistling firework ascent
+    const whistle = ctx.createOscillator();
+    const wg = ctx.createGain();
+    whistle.type = 'sine';
+    whistle.frequency.setValueAtTime(760, now);
+    whistle.frequency.exponentialRampToValueAtTime(2560, now + 0.37);
+
+    wg.gain.setValueAtTime(0.0001, now);
+    wg.gain.linearRampToValueAtTime(0.068, now + 0.05);
+    wg.gain.exponentialRampToValueAtTime(0.0001, now + 0.40);
+
+    whistle.connect(wg);
+    connectVoice(wg, 0.85, 0.52);
+    whistle.start(now);
+    whistle.stop(now + 0.42);
+
+    // Subtle crisp upper whistle harmonic
+    const hi = ctx.createOscillator();
+    const hg = ctx.createGain();
+    hi.type = 'triangle';
+    hi.frequency.setValueAtTime(1520, now);
+    hi.frequency.exponentialRampToValueAtTime(4920, now + 0.36);
+
+    hg.gain.setValueAtTime(0.0001, now);
+    hg.gain.linearRampToValueAtTime(0.02, now + 0.06);
+    hg.gain.exponentialRampToValueAtTime(0.0001, now + 0.38);
+
+    hi.connect(hg);
+    connectVoice(hg, 0.72, 0.5);
+    hi.start(now);
+    hi.stop(now + 0.40);
+  }
+
+  function playFireworkBurst() {
+    const ctx = getReadyContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+
+    // 1. Punchy low-air firework bloom thump
+    const sub = ctx.createOscillator();
+    const sg = ctx.createGain();
+    sub.type = 'sine';
+    sub.frequency.setValueAtTime(162, now);
+    sub.frequency.exponentialRampToValueAtTime(40, now + 0.24);
+    sg.gain.setValueAtTime(0.0001, now);
+    sg.gain.linearRampToValueAtTime(0.28, now + 0.005);
+    sg.gain.exponentialRampToValueAtTime(0.0001, now + 0.30);
+    sub.connect(sg);
+    connectVoice(sg, 1.0, 0.26);
+    sub.start(now);
+    sub.stop(now + 0.32);
+
+    // 2. Sharp mid-air shell crack burst
+    const crack = ctx.createBufferSource();
+    crack.buffer = noiseBuffer;
+    const crackBp = ctx.createBiquadFilter();
+    crackBp.type = 'bandpass';
+    crackBp.frequency.setValueAtTime(1250, now);
+    crackBp.Q.setValueAtTime(1.1, now);
+
+    const cg = ctx.createGain();
+    cg.gain.setValueAtTime(0.0001, now);
+    cg.gain.linearRampToValueAtTime(0.21, now + 0.004);
+    cg.gain.exponentialRampToValueAtTime(0.0001, now + 0.14);
+
+    crack.connect(crackBp);
+    crackBp.connect(cg);
+    connectVoice(cg, 0.92, 0.55);
+    crack.start(now);
+    crack.stop(now + 0.16);
+
+    // 3. Shimmering golden sky blossom chord
+    const bloom = [880.0, 1174.66, 1479.98];
+    for (let i = 0; i < bloom.length; i++) {
+      const t = now + 0.018 + i * 0.016;
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(bloom[i], t);
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(0.042, t + 0.014);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.52);
+      osc.connect(g);
+      connectVoice(g, 0.65, 0.78);
+      osc.start(t);
+      osc.stop(t + 0.56);
+    }
+
+    // 4. Shimmering high-frequency sparkle crackle pops
+    const sparkles = [
+      { dt: 0.045, hz: 5200, ping: 3520, g: 0.075 },
+      { dt: 0.088, hz: 6400, ping: 4186, g: 0.068 },
+      { dt: 0.132, hz: 4700, ping: 3136, g: 0.064 },
+      { dt: 0.184, hz: 6900, ping: 3951, g: 0.056 },
+      { dt: 0.242, hz: 5600, ping: 2960, g: 0.050 },
+      { dt: 0.305, hz: 7200, ping: 4435, g: 0.044 },
+      { dt: 0.368, hz: 5100, ping: 3322, g: 0.036 },
+      { dt: 0.435, hz: 6200, ping: 3729, g: 0.028 },
+    ];
+
+    for (let i = 0; i < sparkles.length; i++) {
+      const sp = sparkles[i];
+      const t = now + sp.dt;
+
+      const sNoise = ctx.createBufferSource();
+      sNoise.buffer = noiseBuffer;
+      const hp = ctx.createBiquadFilter();
+      hp.type = 'bandpass';
+      hp.frequency.setValueAtTime(sp.hz, t);
+      hp.Q.setValueAtTime(4.8, t);
+
+      const sng = ctx.createGain();
+      sng.gain.setValueAtTime(0.0001, t);
+      sng.gain.linearRampToValueAtTime(sp.g, t + 0.002);
+      sng.gain.exponentialRampToValueAtTime(0.0001, t + 0.026);
+
+      sNoise.connect(hp);
+      hp.connect(sng);
+      connectVoice(sng, 0.85, 0.52);
+      sNoise.start(t, (i * 0.13) % 0.9);
+      sNoise.stop(t + 0.032);
+
+      const tw = ctx.createOscillator();
+      const twg = ctx.createGain();
+      tw.type = 'sine';
+      tw.frequency.setValueAtTime(sp.ping, t);
+      twg.gain.setValueAtTime(0.0001, t);
+      twg.gain.linearRampToValueAtTime(sp.g * 0.32, t + 0.002);
+      twg.gain.exponentialRampToValueAtTime(0.0001, t + 0.055);
+      tw.connect(twg);
+      connectVoice(twg, 0.72, 0.62);
+      tw.start(t);
+      tw.stop(t + 0.065);
+    }
+  }
+
+  function playTimeBonus() {
+    const ctx = getReadyContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+
+    // Joyful bright ascending Apple crystal chime (+1:00)
+    const notes = [587.33, 880.0, 1174.66, 1479.98, 1760.0];
+    for (let i = 0; i < notes.length; i++) {
+      const t = now + i * 0.052;
+      const isTop = i === notes.length - 1;
+
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(notes[i], t);
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(isTop ? 0.095 : 0.072, t + 0.008);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + (isTop ? 0.68 : 0.36));
+      osc.connect(g);
+      connectVoice(g, 0.84, 0.66);
+      osc.start(t);
+      osc.stop(t + (isTop ? 0.72 : 0.40));
+
+      // Shimmering octave harmonic bell partial
+      const overtone = ctx.createOscillator();
+      const og = ctx.createGain();
+      overtone.type = 'triangle';
+      overtone.frequency.setValueAtTime(Math.min(5200, notes[i] * 2.0), t);
+      og.gain.setValueAtTime(0.0001, t);
+      og.gain.linearRampToValueAtTime(0.022, t + 0.005);
+      og.gain.exponentialRampToValueAtTime(0.0001, t + 0.16);
+      overtone.connect(og);
+      connectVoice(og, 0.75, 0.62);
+      overtone.start(t);
+      overtone.stop(t + 0.18);
+    }
+  }
+
+  function playScamReveal() {
+    const ctx = getReadyContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+
+    // 1. Snappy crystalline rewind zip (minute snapping back)
+    const zip = ctx.createOscillator();
+    const zg = ctx.createGain();
+    zip.type = 'sine';
+    zip.frequency.setValueAtTime(1975.53, now);
+    zip.frequency.exponentialRampToValueAtTime(739.99, now + 0.085);
+    zg.gain.setValueAtTime(0.0001, now);
+    zg.gain.linearRampToValueAtTime(0.068, now + 0.008);
+    zg.gain.exponentialRampToValueAtTime(0.0001, now + 0.10);
+    zip.connect(zg);
+    connectVoice(zg, 0.9, 0.32);
+    zip.start(now);
+    zip.stop(now + 0.115);
+
+    // 2. Cheeky descending two-note crystalline "wah-wah" sting
+    const stingNotes = [
+      { dt: 0.085, startHz: 739.99, endHz: 659.25, dur: 0.21, filtStart: 1900, filtEnd: 880, vibrato: false },
+      { dt: 0.305, startHz: 659.25, endHz: 554.37, dur: 0.46, filtStart: 1650, filtEnd: 580, vibrato: true },
+    ];
+
+    for (let i = 0; i < stingNotes.length; i++) {
+      const n = stingNotes[i];
+      const t = now + n.dt;
+
+      const body = ctx.createOscillator();
+      const bodyTri = ctx.createOscillator();
+      const lp = ctx.createBiquadFilter();
+      const g = ctx.createGain();
+
+      body.type = 'sine';
+      bodyTri.type = 'triangle';
+      body.frequency.setValueAtTime(n.startHz, t);
+      body.frequency.exponentialRampToValueAtTime(n.endHz, t + n.dur * 0.88);
+      bodyTri.frequency.setValueAtTime(n.startHz, t);
+      bodyTri.frequency.exponentialRampToValueAtTime(n.endHz, t + n.dur * 0.88);
+
+      if (n.vibrato) {
+        const lfo = ctx.createOscillator();
+        const lfoGain = ctx.createGain();
+        lfo.type = 'sine';
+        lfo.frequency.setValueAtTime(5.8, t);
+        lfoGain.gain.setValueAtTime(8.5, t);
+        lfo.connect(lfoGain);
+        lfoGain.connect(body.frequency);
+        lfoGain.connect(bodyTri.frequency);
+        lfo.start(t);
+        lfo.stop(t + n.dur + 0.04);
+      }
+
+      lp.type = 'lowpass';
+      lp.Q.setValueAtTime(2.6, t);
+      lp.frequency.setValueAtTime(n.filtStart, t);
+      lp.frequency.exponentialRampToValueAtTime(n.filtEnd, t + n.dur);
+
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(0.088, t + 0.016);
+      g.gain.setValueAtTime(0.082, t + n.dur * 0.62);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + n.dur);
+
+      const triMix = ctx.createGain();
+      triMix.gain.value = 0.45;
+      body.connect(lp);
+      bodyTri.connect(triMix);
+      triMix.connect(lp);
+      lp.connect(g);
+      connectVoice(g, 0.9, 0.44);
+
+      body.start(t);
+      bodyTri.start(t);
+      body.stop(t + n.dur + 0.03);
+      bodyTri.stop(t + n.dur + 0.03);
+    }
+
+    // Playful soft bass droop under second note
+    const droop = ctx.createOscillator();
+    const dg = ctx.createGain();
+    const dt2 = now + 0.305;
+    droop.type = 'sine';
+    droop.frequency.setValueAtTime(293.66, dt2);
+    droop.frequency.exponentialRampToValueAtTime(220.0, dt2 + 0.38);
+    dg.gain.setValueAtTime(0.0001, dt2);
+    dg.gain.linearRampToValueAtTime(0.09, dt2 + 0.02);
+    dg.gain.exponentialRampToValueAtTime(0.0001, dt2 + 0.44);
+    droop.connect(dg);
+    connectVoice(dg, 0.95, 0.22);
+    droop.start(dt2);
+    droop.stop(dt2 + 0.46);
+  }
+
   function setEnabled(bool) {
     enabled = Boolean(bool);
     if (audioCtx && masterGain) {
@@ -684,6 +1104,12 @@ export function createAudioEngine() {
     playSliceSlash,
     playGiantShatter,
     playClearChord,
+    playGiftRattle,
+    playGiftPop,
+    playFireworkLaunch,
+    playFireworkBurst,
+    playTimeBonus,
+    playScamReveal,
     setEnabled,
     isEnabled,
     unlock

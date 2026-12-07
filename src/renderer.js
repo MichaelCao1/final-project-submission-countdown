@@ -1,5 +1,5 @@
-// src/renderer.js — Cupertino Studio WebGL2 Renderer, Adaptive Camera & Lighting Rig
-// Zero per-frame allocations; renderer locked to antialias:false, pixelRatio:1, NoToneMapping.
+// src/renderer.js — Cupertino Obsidian Studio WebGL2 Renderer, Adaptive Camera & Lighting Rig
+// Locked to Obsidian Dark (#000000); zero per-frame allocations; antialias:false, pixelRatio:1, NoToneMapping.
 
 import * as THREE from 'three';
 
@@ -18,6 +18,11 @@ const DESKTOP_CAM_Y = 0.55;
 const DESKTOP_LOOK_X = 0.2;
 const DESKTOP_LOOK_Y = 0.18;
 const DESKTOP_LOOK_Z = 0.0;
+
+const PORTRAIT_ASPECT_THRESHOLD = 0.85;
+const PORTRAIT_LOOK_X = 0.36;
+const PORTRAIT_LOOK_Y = 0.78;
+const PORTRAIT_CAM_X = 0.22;
 
 export function createStudioRenderer(canvas) {
   const renderer = new THREE.WebGLRenderer({
@@ -38,9 +43,8 @@ export function createStudioRenderer(canvas) {
 
   const scene = new THREE.Scene();
 
-  // Pre-allocated theme colors (zero allocations on theme switch)
+  // Pre-allocated Obsidian Dark background (#000000)
   const darkBgColor = new THREE.Color(0x000000);
-  const lightBgColor = new THREE.Color(0xf5f5f7);
   scene.background = darkBgColor;
 
   const initW = (canvas && canvas.clientWidth) || (typeof window !== 'undefined' ? window.innerWidth : 1280);
@@ -55,11 +59,13 @@ export function createStudioRenderer(canvas) {
   camera.userData.basePosition = basePosition;
   camera.userData.baseTarget = baseTarget;
   camera.userData.baseDistance = DESKTOP_BASE_DIST;
+  camera.userData.isPortrait = initAspect < PORTRAIT_ASPECT_THRESHOLD;
 
-  // --- Cupertino Studio Lighting Rig ---
+  // --- Cupertino Obsidian Studio Lighting Rig ---
 
   // 1. Key Light: crisp upper-front studio softbox with texel-snapped 1024x1024 PCFSoft shadow map
-  const keyLight = new THREE.DirectionalLight(0xfff9f2, 2.35);
+  //    Casts crisp contact shadows onto the nocturnal frosted grass meadow & 3D progress tube.
+  const keyLight = new THREE.DirectionalLight(0xfff8ef, 2.4);
   keyLight.position.set(4.6, 8.6, 7.2);
   keyLight.target.position.set(0.2, -0.2, 0.0);
   keyLight.castShadow = true;
@@ -76,29 +82,38 @@ export function createStudioRenderer(canvas) {
   scene.add(keyLight);
   scene.add(keyLight.target);
 
-  // 2. Rim Light: cool titanium-sapphire edge rim from upper-back-left
-  const rimLight = new THREE.DirectionalLight(0x8ec8ff, 1.35);
-  rimLight.position.set(-6.8, 5.4, -6.2);
-  rimLight.target.position.set(0.2, 0.15, 0.0);
+  // 2. Rim Light: cool moonlit titanium-sapphire edge separation from upper-back-left
+  //    Sculpts frosted grass tips, glass progress tube silhouette & layered Christmas pine tiers.
+  const rimLight = new THREE.DirectionalLight(0x8ecaff, 1.42);
+  rimLight.position.set(-6.8, 5.6, -6.4);
+  rimLight.target.position.set(0.25, 0.1, 0.0);
   rimLight.castShadow = false;
   scene.add(rimLight);
   scene.add(rimLight.target);
 
-  // 3. Fill Light: soft studio hemisphere bounce
-  const fillLight = new THREE.HemisphereLight(0xaec8e8, 0x161b28, 0.58);
+  // 3. Fill Light: cool sapphire sky + subtle nocturnal emerald ground bounce
+  //    Gives frosted grass blades realistic studio depth without lifting #000000 backdrop.
+  const fillLight = new THREE.HemisphereLight(0x88b4e8, 0x0b2218, 0.42);
   scene.add(fillLight);
 
-  // 4. Bar Accent Light: subtle sapphire glow near progress bar meniscus
-  const barAccentLight = new THREE.PointLight(0x38a3ff, 1.15, 7.5, 2.0);
-  barAccentLight.position.set(1.55, -0.46, 0.95);
+  // 4. Bar Accent Light: vivid sapphire glow tracking the 3D progress bar meniscus
+  const barAccentLight = new THREE.PointLight(0x2ea8ff, 1.25, 8.0, 2.0);
+  barAccentLight.position.set(1.55, -0.46, 1.05);
   barAccentLight.castShadow = false;
   scene.add(barAccentLight);
+
+  // 5. Christmas Tree Warm Holiday Accent: soft localized golden-star / fairy-light pool
+  const treeAccentLight = new THREE.PointLight(0xffcf70, 0.95, 5.2, 2.0);
+  treeAccentLight.position.set(3.78, 1.05, 0.85);
+  treeAccentLight.castShadow = false;
+  scene.add(treeAccentLight);
 
   const lights = {
     keyLight,
     rimLight,
     fillLight,
     barAccentLight,
+    treeAccentLight,
   };
 
   // Pre-allocated scratch objects for zero-allocation texel snapping
@@ -131,37 +146,37 @@ export function createStudioRenderer(canvas) {
 
   snapKeyLightTarget(0.2, -0.2, 0.0);
 
-  // Theme light color presets (pre-allocated)
-  const _darkKeyCol = new THREE.Color(0xfff9f2);
-  const _lightKeyCol = new THREE.Color(0xffffff);
-  const _darkRimCol = new THREE.Color(0x8ec8ff);
-  const _lightRimCol = new THREE.Color(0xc2e0ff);
-  const _darkFillSky = new THREE.Color(0xaec8e8);
-  const _darkFillGround = new THREE.Color(0x161b28);
-  const _lightFillSky = new THREE.Color(0xffffff);
-  const _lightFillGround = new THREE.Color(0xdbe1ea);
-  const _darkAccentCol = new THREE.Color(0x38a3ff);
-  const _lightAccentCol = new THREE.Color(0x0071e3);
+  // Pre-allocated Obsidian Dark light color presets
+  const _obsidianKeyCol = new THREE.Color(0xfff8ef);
+  const _obsidianRimCol = new THREE.Color(0x8ecaff);
+  const _obsidianFillSky = new THREE.Color(0x88b4e8);
+  const _obsidianFillGround = new THREE.Color(0x0b2218);
+  const _obsidianAccentCol = new THREE.Color(0x2ea8ff);
+  const _obsidianTreeCol = new THREE.Color(0xffcf70);
 
   function computeAdaptiveFraming(aspect) {
     const safeAspect = Math.max(0.28, aspect);
     const tanHalfFov = Math.tan(THREE.MathUtils.degToRad(camera.fov * 0.5));
+    const isPortrait = safeAspect < PORTRAIT_ASPECT_THRESHOLD;
 
-    // Guarantee full horizontal clearance for 3D bar (-3.8) + right-side 3D apple tree (+4.85)
-    // Smoothly adapts as viewport narrows (especially portrait mobile aspect < 0.85)
-    const portraitBlend = THREE.MathUtils.clamp((0.85 - safeAspect) / 0.4, 0, 1);
-    const desiredHalfWidth = THREE.MathUtils.lerp(4.92, 5.15, portraitBlend);
+    // Guarantee full horizontal clearance for 3D bar (-3.8) + right-side 3D Christmas Apple Tree (+4.85)
+    // Smoothly elevates target (baseTarget.y -> 0.78) & pitch in portrait mobile so elevated 3D digits
+    // sit prominently in the upper-middle third with generous air above bar, apples, tree & fireworks.
+    const portraitBlend = THREE.MathUtils.clamp((PORTRAIT_ASPECT_THRESHOLD - safeAspect) / 0.28, 0, 1);
+    const desiredHalfWidth = THREE.MathUtils.lerp(4.92, 5.02, portraitBlend);
     const reqDist = desiredHalfWidth / (safeAspect * tanHalfFov);
-    const baseDist = THREE.MathUtils.clamp(Math.max(DESKTOP_BASE_DIST, reqDist), DESKTOP_BASE_DIST, 36.0);
+    const baseDist = THREE.MathUtils.clamp(Math.max(DESKTOP_BASE_DIST, reqDist), DESKTOP_BASE_DIST, 35.0);
 
     const extraDist = baseDist - DESKTOP_BASE_DIST;
-    const lookX = THREE.MathUtils.lerp(DESKTOP_LOOK_X, 0.34, portraitBlend);
-    const camX = THREE.MathUtils.lerp(DESKTOP_CAM_X, 0.14, portraitBlend);
-    const camY = DESKTOP_CAM_Y + extraDist * 0.032;
+    const lookX = THREE.MathUtils.lerp(DESKTOP_LOOK_X, PORTRAIT_LOOK_X, portraitBlend);
+    const lookY = THREE.MathUtils.lerp(DESKTOP_LOOK_Y, PORTRAIT_LOOK_Y, portraitBlend);
+    const camX = THREE.MathUtils.lerp(DESKTOP_CAM_X, PORTRAIT_CAM_X, portraitBlend);
+    const camY = lookY + (DESKTOP_CAM_Y - DESKTOP_LOOK_Y) + extraDist * 0.042;
 
     basePosition.set(camX, camY, baseDist);
-    baseTarget.set(lookX, DESKTOP_LOOK_Y, DESKTOP_LOOK_Z);
+    baseTarget.set(lookX, lookY, DESKTOP_LOOK_Z);
     camera.userData.baseDistance = baseDist;
+    camera.userData.isPortrait = isPortrait;
   }
 
   function resize(w, h) {
@@ -178,43 +193,37 @@ export function createStudioRenderer(canvas) {
     camera.lookAt(baseTarget);
   }
 
-  function applyTheme(themeName, bakedAssets) {
-    const isLight = themeName === 'light';
+  // Configures Obsidian Pro Studio lighting & PMREM environment.
+  // Accepts either applyTheme(bakedAssets) or backward-compatible applyTheme(themeName, bakedAssets).
+  function applyTheme(themeOrAssets, maybeAssets) {
+    const bakedAssets =
+      maybeAssets !== undefined
+        ? maybeAssets
+        : themeOrAssets && typeof themeOrAssets === 'object'
+          ? themeOrAssets
+          : null;
 
-    scene.background = isLight ? lightBgColor : darkBgColor;
+    scene.background = darkBgColor;
 
-    if (bakedAssets) {
-      const env = isLight ? bakedAssets.envLight : bakedAssets.envDark;
-      if (env) {
-        scene.environment = env;
-      }
+    if (bakedAssets && bakedAssets.envDark) {
+      scene.environment = bakedAssets.envDark;
     }
 
     if ('environmentIntensity' in scene) {
-      scene.environmentIntensity = isLight ? 0.82 : 1.05;
+      scene.environmentIntensity = 1.08;
     }
 
-    if (isLight) {
-      keyLight.color.copy(_lightKeyCol);
-      keyLight.intensity = 1.55;
-      rimLight.color.copy(_lightRimCol);
-      rimLight.intensity = 0.78;
-      fillLight.color.copy(_lightFillSky);
-      fillLight.groundColor.copy(_lightFillGround);
-      fillLight.intensity = 0.52;
-      barAccentLight.color.copy(_lightAccentCol);
-      barAccentLight.intensity = 0.68;
-    } else {
-      keyLight.color.copy(_darkKeyCol);
-      keyLight.intensity = 2.35;
-      rimLight.color.copy(_darkRimCol);
-      rimLight.intensity = 1.35;
-      fillLight.color.copy(_darkFillSky);
-      fillLight.groundColor.copy(_darkFillGround);
-      fillLight.intensity = 0.58;
-      barAccentLight.color.copy(_darkAccentCol);
-      barAccentLight.intensity = 1.15;
-    }
+    keyLight.color.copy(_obsidianKeyCol);
+    keyLight.intensity = 2.4;
+    rimLight.color.copy(_obsidianRimCol);
+    rimLight.intensity = 1.42;
+    fillLight.color.copy(_obsidianFillSky);
+    fillLight.groundColor.copy(_obsidianFillGround);
+    fillLight.intensity = 0.42;
+    barAccentLight.color.copy(_obsidianAccentCol);
+    barAccentLight.intensity = 1.25;
+    treeAccentLight.color.copy(_obsidianTreeCol);
+    treeAccentLight.intensity = 0.95;
   }
 
   function getBaseFraming() {
@@ -222,6 +231,7 @@ export function createStudioRenderer(canvas) {
       position: basePosition,
       target: baseTarget,
       distance: camera.userData.baseDistance,
+      isPortrait: camera.userData.isPortrait,
     };
   }
 

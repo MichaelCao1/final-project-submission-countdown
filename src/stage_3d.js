@@ -2,43 +2,29 @@ import * as THREE from 'three';
 import { BAR_CONFIG } from './countdown_math.js';
 
 /**
- * Full 3D Cupertino Liquid Glass Stage:
- * - Studio reflective horizon floor + 3 optical glass-refraction light ribbons
+ * Full 3D Cupertino Obsidian Dark Liquid Glass Holiday Stage:
+ * - Stylized nocturnal frosted emerald-pine grass meadow floor (smooth radial fade to #000000)
+ *   + 320 GPU-instanced curved swaying grass tufts (1 single Draw Call)
+ * - 3 subtle drifting optical glass-refraction light ribbons behind the bar
  * - Sculpted 3D Liquid Glass countdown clock (6 digits + 2 colons) with spring tick
- * - Thick-walled 3D Liquid Glass progress capsule + glowing liquid core + meniscus orb
- *   + 120 pooled leftward-flowing (<-) 3D luminous particles + pooled caustic rings
- * - Sculpted Cupertino Liquid Glass miniature Apple Tree with brushed-titanium trunk,
- *   translucent jade canopy, 6 regrowing crystal apples & golden charge ring
+ *   + setPortraitMode(isPortrait) mobile vertical elevation (y = 2.08 vs desktop 1.48)
+ * - High-Visibility 3D Liquid Glass progress tube (smoked sapphire-slate unfilled chamber,
+ *   metallic-glass 00:00/23:59 end rings, 25/50/75% frosted tick rings, Fresnel rim sheen,
+ *   deeply saturated cobalt-to-cyan liquid core, 120 leftward-flowing (<-) luminous particles,
+ *   meniscus orb & pooled impact caustic waves)
+ * - Sculpted 3-tier Liquid Glass Christmas Apple Tree (zero ConeGeometry!) with glowing
+ *   3D crystal gold star topper, 15 twinkling golden/ruby fairy-light beads, spiralling
+ *   golden ribbon garland, frosted-snow crests, 6 regrowing crystal apples & charge ring
  *
- * IRON RULES: smooth vertex normals, sculpted botanical forms, zero per-frame allocations.
+ * IRON RULES: Obsidian Dark ONLY, zero flatShading, zero bare ConeGeometry, zero per-frame allocations.
  */
 
 const PARTICLE_COUNT = 120;
 const CAUSTIC_POOL_SIZE = 8;
+const GRASS_TUFT_COUNT = 320;
 
 function clamp(v, lo, hi) {
   return v < lo ? lo : v > hi ? hi : v;
-}
-
-function createFloorAlphaMap(size = 256) {
-  const canvas = document.createElement('canvas');
-  canvas.width = size;
-  canvas.height = size;
-  const ctx = canvas.getContext('2d');
-  const c = size * 0.5;
-  const g = ctx.createRadialGradient(c, c, c * 0.08, c, c, c);
-  g.addColorStop(0.0, 'rgba(255, 255, 255, 1.0)');
-  g.addColorStop(0.36, 'rgba(255, 255, 255, 0.72)');
-  g.addColorStop(0.58, 'rgba(255, 255, 255, 0.24)');
-  g.addColorStop(0.78, 'rgba(255, 255, 255, 0.0)');
-  g.addColorStop(1.0, 'rgba(255, 255, 255, 0.0)');
-  ctx.fillStyle = g;
-  ctx.fillRect(0, 0, size, size);
-
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.NoColorSpace;
-  tex.needsUpdate = true;
-  return tex;
 }
 
 function createSoftGlowMap(size = 128) {
@@ -62,7 +48,7 @@ function createSoftGlowMap(size = 128) {
 }
 
 /* ============================================================================
-   CUSTOM SHADERS (Liquid Core + 120 Leftward-Flowing Luminous Particles)
+   CUSTOM SHADERS (Liquid Core, Fresnel Glass Tube Rim & 120 Leftward Particles)
 ============================================================================ */
 
 const LIQUID_VERT = /* glsl */ `
@@ -85,7 +71,6 @@ const LIQUID_VERT = /* glsl */ `
 const LIQUID_FRAG = /* glsl */ `
   uniform float uTime;
   uniform float uFinalHour;
-  uniform float uLightTheme;
   uniform float uImpactFlash;
   uniform float uFillStartX;
   uniform float uFillLen;
@@ -109,34 +94,63 @@ const LIQUID_FRAG = /* glsl */ `
     vec3 c2 = mix(uColorB, uFinalB, uFinalHour);
     vec3 c3 = mix(uColorC, uFinalC, uFinalHour);
 
-    vec3 baseCol = t < 0.62
-      ? mix(c1, c2, t / 0.62)
-      : mix(c2, c3, (t - 0.62) / 0.38);
+    // Rich electric cobalt -> vivid Apple sapphire -> luminous electric cyan (never washed-out flat white)
+    vec3 baseCol = t < 0.58
+      ? mix(c1, c2, t / 0.58)
+      : mix(c2, c3, (t - 0.58) / 0.42);
 
     // Subtle internal right-to-left (<-) flowing optical caustic shimmer
-    float waveA = sin(vWorldX * 5.2 + uTime * 3.1) * 0.5 + 0.5;
-    float waveB = sin(vWorldX * 11.5 + uTime * 4.8 + vUv.x * 6.2831) * 0.5 + 0.5;
-    float caustic = waveA * 0.6 + waveB * 0.4;
+    float waveA = sin(vWorldX * 5.4 + uTime * 3.1) * 0.5 + 0.5;
+    float waveB = sin(vWorldX * 11.8 + uTime * 4.8 + vUv.x * 6.2831) * 0.5 + 0.5;
+    float caustic = waveA * 0.62 + waveB * 0.38;
 
     vec3 N = normalize(vNormalView);
     vec3 V = normalize(vViewPos);
     float ndv = clamp(dot(N, V), 0.0, 1.0);
-    float fresnel = pow(1.0 - ndv, 2.2);
+    float fresnel = pow(1.0 - ndv, 2.3);
 
-    // Sculpted internal highlight ridge along top of liquid core
-    float topHighlight = smoothstep(0.25, 0.92, N.y) * mix(0.42, 0.22, uLightTheme);
+    // Sculpted internal highlight ridge along top of liquid core (restrained so AgX stays jewel-saturated)
+    float topHighlight = smoothstep(0.42, 0.96, N.y) * 0.16;
 
-    // Bright pearl boost right near leading meniscus tip (restrained in light mode so bar stays rich sapphire)
-    float tipBoost = smoothstep(0.76, 1.0, t) * mix(0.48, 0.20, uLightTheme);
-    float fresnelWeight = mix(0.55, 0.20, uLightTheme);
-    float rimWhiteMix = mix(0.65, 0.30, uLightTheme);
+    // Crisp jewel-cyan tip accent right near leading meniscus orb
+    float tipBoost = smoothstep(0.84, 1.0, t) * 0.22;
 
-    float hdrGain = mix(1.22, 0.86, uLightTheme);
-    vec3 col = baseCol * (0.86 + caustic * 0.20 + topHighlight) * hdrGain;
-    col += mix(c2, vec3(1.0), rimWhiteMix) * (fresnel * fresnelWeight + tipBoost);
-    col += vec3(0.85, 0.95, 1.0) * (uImpactFlash * mix(0.42, 0.22, uLightTheme));
+    vec3 col = baseCol * (0.90 + caustic * 0.18 + topHighlight) * 0.98;
+    col += mix(c2, c3, 0.45) * (fresnel * 0.28 + tipBoost);
+    col += vec3(0.28, 0.68, 1.0) * (uImpactFlash * 0.34);
 
     gl_FragColor = vec4(col, 1.0);
+  }
+`;
+
+const BAR_FRESNEL_VERT = /* glsl */ `
+  varying vec3 vNormalView;
+  varying vec3 vViewPos;
+
+  void main() {
+    vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
+    vViewPos = -mvPos.xyz;
+    vNormalView = normalize(normalMatrix * normal);
+    gl_Position = projectionMatrix * mvPos;
+  }
+`;
+
+const BAR_FRESNEL_FRAG = /* glsl */ `
+  uniform vec3 uColor;
+  uniform float uIntensity;
+
+  varying vec3 vNormalView;
+  varying vec3 vViewPos;
+
+  void main() {
+    vec3 N = normalize(vNormalView);
+    vec3 V = normalize(vViewPos);
+    float ndv = clamp(abs(dot(N, V)), 0.0, 1.0);
+    // Tight edge-only Fresnel glass silhouette (zero milky washout across center liquid!)
+    float fresnel = pow(1.0 - ndv, 3.2);
+    float edgeHighlight = smoothstep(0.58, 0.98, abs(N.y)) * 0.14;
+    float alpha = clamp((fresnel * 0.88 + edgeHighlight) * uIntensity, 0.0, 0.56);
+    gl_FragColor = vec4(uColor * (0.92 + fresnel * 0.55), alpha);
   }
 `;
 
@@ -171,7 +185,7 @@ const PARTICLES_FRAG = /* glsl */ `
 `;
 
 /* ============================================================================
-   MAIN STAGE BUILDER
+   MAIN STAGE BUILDER (Obsidian Dark Pro Studio Only)
 ============================================================================ */
 
 export function createStage3D(scene, bakedAssets) {
@@ -189,7 +203,6 @@ export function createStage3D(scene, bakedAssets) {
   const _tmpWorldPos = new THREE.Vector3();
   const _tmpColor = new THREE.Color();
 
-  let currentTheme = 'dark';
   let progressRatio = 0.72;
   let targetProgressRatio = 0.72;
   let finalHourTarget = 0.0;
@@ -197,46 +210,267 @@ export function createStage3D(scene, bakedAssets) {
   let chargeGlowTarget = 0.0;
   let chargeGlowSmooth = 0.0;
 
+  // Portrait elevation & heroic scale state
+  const barCenterX = (BAR_CONFIG.barLeftX + BAR_CONFIG.barRightX) * 0.5; // -0.40
+  const portraitClockX = 0.22;
+  let isPortraitMode = false;
+  let clockXCurrent = barCenterX;
+  let clockXTarget = barCenterX;
+  let clockYCurrent = BAR_CONFIG.clockY;
+  let clockYTarget = BAR_CONFIG.clockY;
+  let clockScaleCurrent = 1.0;
+  let clockScaleTarget = 1.0;
+  let hasRunUpdate = false;
+
   /* --------------------------------------------------------------------------
-     1. Studio Horizon Floor + 3 Drifting 3D Optical Light Ribbons (z = -1.6)
+     1. Stylized Nocturnal Frosted Grass Meadow Floor + 320 Instanced Grass Tufts
+        + 3 Drifting 3D Optical Light Ribbons (z = -1.62)
   -------------------------------------------------------------------------- */
-  const floorAlphaMap = track(createFloorAlphaMap(256));
   const softGlowMap = track(createSoftGlowMap(128));
 
-  const floorGeo = track(new THREE.PlaneGeometry(52, 52));
+  const grassGroundTex = bakedAssets.grassGroundTex;
+  if (grassGroundTex) {
+    grassGroundTex.repeat.set(7.5, 7.5);
+    grassGroundTex.needsUpdate = true;
+  }
+
+  const floorGeo = track(new THREE.PlaneGeometry(54, 54));
   const floorMat = track(
     new THREE.MeshStandardMaterial({
-      color: 0x060910,
-      roughness: 0.34,
-      metalness: 0.12,
-      alphaMap: floorAlphaMap,
+      color: 0x385c49, // Deep nocturnal pine-emerald #091912 under obsidian lighting
+      map: grassGroundTex || null,
+      roughness: 0.90,
+      metalness: 0.02,
       transparent: true,
       depthWrite: false,
-      envMapIntensity: 0.85,
+      envMapIntensity: 0.16,
     })
   );
+  // Unrepeated local-plane radial fade (immune to grassGroundTex.repeat UV matrix!)
+  // Reaches alpha = 0.0 cleanly inside the 54x54 plane -> ZERO hard horizon or mobile bottom cutoff!
+  floorMat.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader
+      .replace(
+        '#include <common>',
+        /* glsl */ `
+        #include <common>
+        varying vec2 vFloorLocal;
+        `
+      )
+      .replace(
+        '#include <begin_vertex>',
+        /* glsl */ `
+        #include <begin_vertex>
+        vFloorLocal = position.xy;
+        `
+      );
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        '#include <common>',
+        /* glsl */ `
+        #include <common>
+        varying vec2 vFloorLocal;
+        `
+      )
+      .replace(
+        '#include <alphamap_fragment>',
+        /* glsl */ `
+        #include <alphamap_fragment>
+        float fDist = length(vFloorLocal / vec2(11.2, 7.0));
+        float fFade = 1.0 - smoothstep(0.20, 0.88, fDist);
+        diffuseColor.a *= fFade * fFade;
+        `
+      );
+  };
   const floorMesh = new THREE.Mesh(floorGeo, floorMat);
   floorMesh.rotation.x = -Math.PI * 0.5;
-  floorMesh.position.set(0.15, BAR_CONFIG.treeBaseY - 0.02, 0.0);
+  floorMesh.position.set(0.25, BAR_CONFIG.treeBaseY - 0.02, 0.0);
   floorMesh.receiveShadow = true;
   floorMesh.renderOrder = 0;
   group.add(floorMesh);
 
-  // Subtle opaque shadow-catcher plane right under objects (low subtle opacity)
+  // Crisp grounding shadow-catcher right over the meadow
   const shadowMat = track(
     new THREE.ShadowMaterial({
-      color: 0x050914,
-      opacity: 0.32,
+      color: 0x020806,
+      opacity: 0.42,
       transparent: true,
       depthWrite: false,
     })
   );
   const shadowFloorMesh = new THREE.Mesh(floorGeo, shadowMat);
   shadowFloorMesh.rotation.x = -Math.PI * 0.5;
-  shadowFloorMesh.position.set(0.15, BAR_CONFIG.treeBaseY - 0.015, 0.0);
+  shadowFloorMesh.position.set(0.25, BAR_CONFIG.treeBaseY - 0.015, 0.0);
   shadowFloorMesh.receiveShadow = true;
   shadowFloorMesh.renderOrder = 1;
   group.add(shadowFloorMesh);
+
+  // 320 GPU-Instanced Sleek Stylized Nocturnal Grass Tufts (1 Single Draw Call!)
+  const grassShaderUniforms = {
+    uTime: { value: 0 },
+  };
+  const grassTuftMat = track(
+    new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      vertexColors: true,
+      roughness: 0.62,
+      metalness: 0.06,
+      side: THREE.DoubleSide,
+      envMapIntensity: 0.72,
+    })
+  );
+  grassTuftMat.onBeforeCompile = (shader) => {
+    shader.uniforms.uTime = grassShaderUniforms.uTime;
+    shader.vertexShader = shader.vertexShader
+      .replace(
+        '#include <common>',
+        /* glsl */ `
+        #include <common>
+        attribute float aTipFactor;
+        uniform float uTime;
+        varying float vGrassTip;
+        `
+      )
+      .replace(
+        '#include <begin_vertex>',
+        /* glsl */ `
+        #include <begin_vertex>
+        vGrassTip = aTipFactor;
+        #ifdef USE_INSTANCING
+          vec2 gInstXZ = instanceMatrix[3].xz;
+        #else
+          vec2 gInstXZ = vec2(0.0);
+        #endif
+        float gBend = aTipFactor * aTipFactor;
+        float gWaveA = sin(uTime * 1.45 + gInstXZ.x * 0.85 + gInstXZ.y * 0.62);
+        float gWaveB = cos(uTime * 2.15 + gInstXZ.x * 1.4 - gInstXZ.y * 0.95);
+        transformed.x += (gWaveA * 0.042 + gWaveB * 0.014) * gBend;
+        transformed.z += (gWaveB * 0.026) * gBend;
+        `
+      );
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        '#include <common>',
+        /* glsl */ `
+        #include <common>
+        varying float vGrassTip;
+        `
+      )
+      .replace(
+        '#include <emissivemap_fragment>',
+        /* glsl */ `
+        #include <emissivemap_fragment>
+        vec3 gN = normalize(normal);
+        vec3 gV = normalize(vViewPosition);
+        float gRim = pow(1.0 - clamp(abs(dot(gN, gV)), 0.0, 1.0), 2.4);
+        float gFrost = smoothstep(0.45, 1.0, vGrassTip);
+        // Subtle moonlit frosted tips + soft nocturnal green-silver rim sheen
+        totalEmissiveRadiance += vec3(0.03, 0.11, 0.08) * gFrost
+          + vec3(0.08, 0.20, 0.17) * gRim * (0.35 + 0.65 * gFrost);
+        `
+      );
+  };
+
+  const grassInstancedMesh = track(
+    new THREE.InstancedMesh(
+      bakedAssets.grassTuftGeo,
+      grassTuftMat,
+      GRASS_TUFT_COUNT
+    )
+  );
+  grassInstancedMesh.castShadow = false;
+  grassInstancedMesh.receiveShadow = true;
+  grassInstancedMesh.frustumCulled = false;
+
+  // Deterministic organic scattering around tree plinth & bar framing (clear reflection pocket under bar!)
+  let gSeed = 88217;
+  const gRand = () => {
+    gSeed = (gSeed * 1664525 + 1013904223) >>> 0;
+    return gSeed / 4294967296;
+  };
+
+  const _grassDummy = new THREE.Object3D();
+  const grassFloorY = BAR_CONFIG.treeBaseY - 0.018;
+  const treeX = BAR_CONFIG.treeX;
+
+  const grassTints = [
+    new THREE.Color(0x69ab8a), // nocturnal emerald-pine
+    new THREE.Color(0x528f76), // deep forest spruce
+    new THREE.Color(0x7ebaa6), // moonlit frost-sage
+    new THREE.Color(0x5e9a8a), // cool blue-pine
+  ];
+
+  let placed = 0;
+  let safety = 0;
+  while (placed < GRASS_TUFT_COUNT && safety < 5500) {
+    safety++;
+    let x = 0;
+    let z = 0;
+    let scaleBase = 0.85;
+
+    if (placed < 120) {
+      // Cluster 1: Lush organic meadow collar around the Christmas tree plinth
+      const angle = gRand() * Math.PI * 2;
+      const rad = 0.72 + Math.pow(gRand(), 0.75) * 2.15;
+      x = treeX + Math.cos(angle) * rad;
+      z = Math.sin(angle) * rad * 0.92;
+      scaleBase = 0.76 + (1.0 - clamp((rad - 0.72) / 2.15, 0, 1)) * 0.42;
+    } else if (placed < 210) {
+      // Cluster 2: Subtle organic tufts framing the front meadow (strictly clear of 00:00/当前/23:59 label strip!)
+      x = -5.4 + gRand() * 11.0;
+      z = 1.38 + Math.pow(gRand(), 0.85) * 1.95;
+      scaleBase = 0.56 + (1.0 - clamp((z - 1.38) / 1.95, 0, 1)) * 0.36;
+    } else if (placed < 285) {
+      // Cluster 3: Back meadow framing behind the progress bar & tree
+      x = -5.8 + gRand() * 11.8;
+      z = -0.82 - Math.pow(gRand(), 0.82) * 2.85;
+      scaleBase = 0.66 + (1.0 - clamp((-z - 0.82) / 2.85, 0, 1)) * 0.44;
+    } else {
+      // Cluster 4: Left flank organic framing around 00:00 side of the progress bar
+      const angle = Math.PI * 0.5 + (gRand() - 0.5) * Math.PI * 1.15;
+      const rad = 0.62 + gRand() * 2.35;
+      x = BAR_CONFIG.barLeftX - 0.30 + Math.cos(angle) * rad;
+      z = Math.sin(angle) * rad * 0.95;
+      scaleBase = 0.62 + (1.0 - clamp((rad - 0.62) / 2.35, 0, 1)) * 0.34;
+    }
+
+    // Keep circular plinth footprint cleanly clear
+    const dTreeSq = (x - treeX) * (x - treeX) + z * z;
+    if (dTreeSq < 0.71 * 0.71) continue;
+
+    // Keep clean reflection pocket under bar AND crisp legibility corridor behind 00:00 / 当前 / 23:59 strip
+    if (x > BAR_CONFIG.barLeftX - 0.12 && x < BAR_CONFIG.barRightX + 0.12 && z > -0.66 && z < 1.35) {
+      continue;
+    }
+
+    // Smooth radial distance attenuation so tufts feather gently toward pure black horizon
+    const stageDist = Math.hypot((x - 0.35) * 0.78, z * 1.15);
+    const radialFade = clamp(1.0 - Math.max(0, stageDist - 4.2) / 3.4, 0.25, 1.0);
+    const sxz = scaleBase * radialFade * (0.76 + gRand() * 0.52);
+    const sy = scaleBase * radialFade * (0.72 + gRand() * 0.64);
+
+    _grassDummy.position.set(x, grassFloorY, z);
+    _grassDummy.rotation.set(
+      (gRand() - 0.5) * 0.10,
+      gRand() * Math.PI * 2,
+      (gRand() - 0.5) * 0.10
+    );
+    _grassDummy.scale.set(sxz, sy, sxz);
+    _grassDummy.updateMatrix();
+    grassInstancedMesh.setMatrixAt(placed, _grassDummy.matrix);
+
+    const tint = grassTints[Math.floor(gRand() * grassTints.length)];
+    const brightness = (0.78 + gRand() * 0.34) * (0.55 + 0.45 * radialFade);
+    _tmpColor.copy(tint).multiplyScalar(brightness);
+    grassInstancedMesh.setColorAt(placed, _tmpColor);
+
+    placed++;
+  }
+  grassInstancedMesh.instanceMatrix.needsUpdate = true;
+  if (grassInstancedMesh.instanceColor) {
+    grassInstancedMesh.instanceColor.needsUpdate = true;
+  }
+  group.add(grassInstancedMesh);
 
   // 3 Delicate Glowing 3D Curved Optical Light Ribbons behind the Liquid Glass bar
   const ribbonGroup = new THREE.Group();
@@ -252,11 +486,9 @@ export function createStage3D(scene, bakedAssets) {
         [3.6, 0.48, -0.12],
         [6.4, -0.18, 0.08],
       ],
-      radius: 0.041,
-      darkColor: 0x2997ff,
-      lightColor: 0x5aaeff,
-      darkIntensity: 1.15,
-      lightIntensity: 0.44,
+      radius: 0.038,
+      color: 0x2997ff,
+      intensity: 1.05,
       speed: 0.42,
       ampY: 0.14,
       phase: 0.0,
@@ -269,11 +501,9 @@ export function createStage3D(scene, bakedAssets) {
         [4.2, -0.22, -0.28],
         [6.6, 0.30, -0.38],
       ],
-      radius: 0.028,
-      darkColor: 0x74d8ff,
-      lightColor: 0x8cc8ff,
-      darkIntensity: 1.00,
-      lightIntensity: 0.38,
+      radius: 0.026,
+      color: 0x4cd4ff,
+      intensity: 0.92,
       speed: 0.33,
       ampY: 0.11,
       phase: 2.1,
@@ -285,11 +515,9 @@ export function createStage3D(scene, bakedAssets) {
         [1.8, -0.45, -0.68],
         [5.6, 0.24, -0.52],
       ],
-      radius: 0.022,
-      darkColor: 0x7d6bff,
-      lightColor: 0xaab4ff,
-      darkIntensity: 0.86,
-      lightIntensity: 0.30,
+      radius: 0.021,
+      color: 0x6b7cff,
+      intensity: 0.78,
       speed: 0.27,
       ampY: 0.16,
       phase: 4.2,
@@ -302,27 +530,26 @@ export function createStage3D(scene, bakedAssets) {
     const vecPts = cfg.pts.map((p) => new THREE.Vector3(p[0], p[1], p[2]));
     const curve = new THREE.CatmullRomCurve3(vecPts);
     const geo = track(new THREE.TubeGeometry(curve, 64, cfg.radius, 12, false));
-    // Opaque emissive ribbon so Three.js's transmission pass genuinely refracts it through the Liquid Glass bar!
     const mat = track(
       new THREE.MeshStandardMaterial({
-        color: cfg.darkColor,
-        emissive: cfg.darkColor,
-        emissiveIntensity: cfg.darkIntensity,
+        color: cfg.color,
+        emissive: cfg.color,
+        emissiveIntensity: cfg.intensity,
         roughness: 0.2,
         metalness: 0.1,
       })
     );
     const mesh = new THREE.Mesh(geo, mat);
     ribbonGroup.add(mesh);
-    ribbons.push({ mesh, mat, cfg, baseY: 0 });
+    ribbons.push({ mesh, mat, cfg });
   }
 
   /* --------------------------------------------------------------------------
-     2. 3D Sculpted Liquid Glass Countdown Clock (y = BAR_CONFIG.clockY = 1.48)
+     2. 3D Sculpted Liquid Glass Countdown Clock
+        Desktop y = 1.48, Mobile Portrait y = 2.08 via setPortraitMode(isPortrait)
   -------------------------------------------------------------------------- */
-  const barCenterX = (BAR_CONFIG.barLeftX + BAR_CONFIG.barRightX) * 0.5; // -0.40
   const clockGroup = new THREE.Group();
-  clockGroup.position.set(barCenterX, BAR_CONFIG.clockY, 0.0);
+  clockGroup.position.set(barCenterX, clockYCurrent, 0.0);
   group.add(clockGroup);
 
   const digitMat = track(
@@ -354,7 +581,6 @@ export function createStage3D(scene, bakedAssets) {
     })
   );
 
-  // Aligns HH:MM:SS cleanly above barLeftX..barRightX (-3.55..+2.75) with crisp spacing
   const digitScale = 1.20;
   const digitSlotX = [-2.70, -1.78, -0.46, 0.46, 1.78, 2.70];
   const colonSlotX = [-1.12, 1.12];
@@ -392,8 +618,12 @@ export function createStage3D(scene, bakedAssets) {
   let colonSmoothDim = 0.0;
 
   /* --------------------------------------------------------------------------
-     3. 3D Thick-Walled Liquid Glass Progress Capsule + Liquid Core + Meniscus
-        + 120 Leftward-Flowing Particles + Pooled Caustic Shockwave Rings
+     3. High-Visibility 3D Liquid Glass Progress Bar (00:00 -> 23:59)
+        - Clearly visible smoked frosted sapphire-slate unfilled chamber
+        - Crisp metallic-glass end rings (00:00 & 23:59) + 25/50/75% frosted tick rings
+        - Outer clear crystal tube + Fresnel edge-sheen shell + top & bottom specular rails
+        - Deeply saturated Apple Electric-Cobalt-to-Cyan liquid core + meniscus orb
+        - 120 pooled leftward-flowing (<-) luminous particles + pooled caustic waves
   -------------------------------------------------------------------------- */
   const barGroup = new THREE.Group();
   barGroup.position.set(barCenterX, BAR_CONFIG.centerY, 0.0);
@@ -406,23 +636,48 @@ export function createStage3D(scene, bakedAssets) {
   const barW = BAR_CONFIG.barWidth; // 6.30
   const capsuleCylLen = Math.max(0.1, barW - barR * 2); // 5.82
 
-  // 3A. Outer Thick-Walled Clear Crystal Capsule Shell
+  // 3A. Inner Unfilled Chamber: Sculpted Smoked Frosted Sapphire-Slate Core
+  // Radius 0.64*barR sits cleanly INSIDE the opaque liquid core (0.70*barR) so the filled side stays
+  // 100% deeply saturated cobalt-cyan, while the unfilled right side reads crisply against obsidian!
+  const innerTrackR = barR * 0.64;
+  const innerTrackLen = Math.max(0.1, barW - barR * 2.02);
+  const innerTrackGeo = track(new THREE.CapsuleGeometry(innerTrackR, innerTrackLen, 14, 28));
+  innerTrackGeo.rotateZ(-Math.PI * 0.5);
+  const innerTrackMat = track(
+    new THREE.MeshPhysicalMaterial({
+      color: 0x3b4d6e,
+      emissive: 0x162238,
+      emissiveIntensity: 0.55,
+      roughness: 0.30,
+      metalness: 0.16,
+      clearcoat: 0.65,
+      clearcoatRoughness: 0.16,
+      transparent: true,
+      opacity: 0.62,
+      depthWrite: false,
+    })
+  );
+  const innerTrackMesh = new THREE.Mesh(innerTrackGeo, innerTrackMat);
+  innerTrackMesh.renderOrder = 1;
+  barBounceGroup.add(innerTrackMesh);
+
+  // 3B. Outer Thick-Walled Clear Crystal Capsule Shell
   const outerBarGeo = track(new THREE.CapsuleGeometry(barR, capsuleCylLen, 20, 40));
   outerBarGeo.rotateZ(-Math.PI * 0.5);
   const outerBarMat = track(
     new THREE.MeshPhysicalMaterial({
       color: 0xffffff,
-      transmission: 0.86,
-      thickness: 0.65,
+      transmission: 0.90,
+      thickness: 0.62,
       ior: 1.48,
-      roughness: 0.06,
+      roughness: 0.05,
       metalness: 0.02,
       clearcoat: 1.0,
       clearcoatRoughness: 0.03,
-      attenuationColor: new THREE.Color(0xcdeaff),
+      attenuationColor: new THREE.Color(0x5aa8ff),
       attenuationDistance: 2.8,
-      envMapIntensity: 1.65,
-      depthWrite: false, // Allows internal glowing particles to shine crisply inside the glass wall
+      envMapIntensity: 1.12,
+      depthWrite: false,
     })
   );
   const outerBarMesh = new THREE.Mesh(outerBarGeo, outerBarMat);
@@ -431,65 +686,127 @@ export function createStage3D(scene, bakedAssets) {
   outerBarMesh.renderOrder = 4;
   barBounceGroup.add(outerBarMesh);
 
-  // Subtle recessed inner dark/silver glass track floor so empty right section reads crisply
-  const innerTrackR = barR * 0.72;
-  const innerTrackLen = Math.max(0.1, barW - barR * 2.15);
-  const innerTrackGeo = track(new THREE.CapsuleGeometry(innerTrackR, innerTrackLen, 12, 24));
-  innerTrackGeo.rotateZ(-Math.PI * 0.5);
-  const innerTrackMat = track(
-    new THREE.MeshPhysicalMaterial({
-      color: 0x0d1526,
-      roughness: 0.28,
-      metalness: 0.15,
-      clearcoat: 0.6,
+  // Tight Edge-Only Fresnel Glass Rim Outline Shell (crisp silhouette without washing out liquid core!)
+  const barFresnelMat = track(
+    new THREE.ShaderMaterial({
+      vertexShader: BAR_FRESNEL_VERT,
+      fragmentShader: BAR_FRESNEL_FRAG,
+      uniforms: {
+        uColor: { value: new THREE.Color(0x9ec5ff) },
+        uIntensity: { value: 0.30 },
+      },
       transparent: true,
-      opacity: 0.22,
       depthWrite: false,
+      blending: THREE.AdditiveBlending,
     })
   );
-  const innerTrackMesh = new THREE.Mesh(innerTrackGeo, innerTrackMat);
-  innerTrackMesh.renderOrder = 1;
-  barBounceGroup.add(innerTrackMesh);
+  const barFresnelMesh = new THREE.Mesh(outerBarGeo, barFresnelMat);
+  barFresnelMesh.scale.set(1.003, 1.012, 1.012);
+  barFresnelMesh.renderOrder = 5;
+  barBounceGroup.add(barFresnelMesh);
 
-  // Crisp Top Specular Glass Rim Strip along the crest of the Liquid Glass capsule
-  const rimCurve = new THREE.CatmullRomCurve3([
-    new THREE.Vector3(-capsuleCylLen * 0.5, barR * 0.76, barR * 0.58),
-    new THREE.Vector3(0, barR * 0.79, barR * 0.60),
-    new THREE.Vector3(capsuleCylLen * 0.5, barR * 0.76, barR * 0.58),
+  // Crisp Top & Bottom Specular Highlight Rails along the entire Liquid Glass cylinder
+  const topRimCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(-capsuleCylLen * 0.5, barR * 0.78, barR * 0.56),
+    new THREE.Vector3(0, barR * 0.81, barR * 0.58),
+    new THREE.Vector3(capsuleCylLen * 0.5, barR * 0.78, barR * 0.56),
   ]);
-  const rimGeo = track(new THREE.TubeGeometry(rimCurve, 44, 0.011, 8, false));
-  const rimMat = track(
+  const topRimGeo = track(new THREE.TubeGeometry(topRimCurve, 44, 0.011, 8, false));
+  const topRimMat = track(
     new THREE.MeshBasicMaterial({
-      color: 0xeaf6ff,
+      color: 0xdcf0ff,
       transparent: true,
-      opacity: 0.44,
+      opacity: 0.42,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
     })
   );
-  const rimMesh = new THREE.Mesh(rimGeo, rimMat);
-  rimMesh.renderOrder = 6;
-  barBounceGroup.add(rimMesh);
+  const topRimMesh = new THREE.Mesh(topRimGeo, topRimMat);
+  topRimMesh.renderOrder = 6;
+  barBounceGroup.add(topRimMesh);
 
-  // 3B. Inner Luminous Liquid Fill Core (Opaque -> Refracted by Outer Glass Capsule!)
-  // Built as unit-length cylinder + left cap anchored cleanly at x = -barW/2 + 0.06
-  const liquidR = barR * 0.67; // 0.1608
+  const botRimCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(-capsuleCylLen * 0.5, -barR * 0.78, barR * 0.52),
+    new THREE.Vector3(0, -barR * 0.81, barR * 0.54),
+    new THREE.Vector3(capsuleCylLen * 0.5, -barR * 0.78, barR * 0.52),
+  ]);
+  const botRimGeo = track(new THREE.TubeGeometry(botRimCurve, 44, 0.008, 8, false));
+  const botRimMat = track(
+    new THREE.MeshBasicMaterial({
+      color: 0x9ec5ff,
+      transparent: true,
+      opacity: 0.28,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    })
+  );
+  const botRimMesh = new THREE.Mesh(botRimGeo, botRimMat);
+  botRimMesh.renderOrder = 6;
+  barBounceGroup.add(botRimMesh);
+
+  // Crisp Specular Metallic-Glass End Rings at 00:00 and 23:59
+  const endRingGeo = track(new THREE.TorusGeometry(barR + 0.006, 0.015, 14, 40));
+  endRingGeo.rotateY(Math.PI * 0.5);
+  const endRingMat = track(
+    new THREE.MeshPhysicalMaterial({
+      color: 0xdbeafe,
+      emissive: 0x3b6ca8,
+      emissiveIntensity: 0.48,
+      metalness: 0.86,
+      roughness: 0.16,
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.06,
+      envMapIntensity: 1.65,
+    })
+  );
+  const leftEndRing = new THREE.Mesh(endRingGeo, endRingMat);
+  leftEndRing.position.set(-capsuleCylLen * 0.5, 0, 0);
+  leftEndRing.renderOrder = 6;
+  const rightEndRing = new THREE.Mesh(endRingGeo, endRingMat);
+  rightEndRing.position.set(capsuleCylLen * 0.5, 0, 0);
+  rightEndRing.renderOrder = 6;
+  barBounceGroup.add(leftEndRing, rightEndRing);
+
+  // 3C. Inner Luminous Liquid Fill Core (Opaque -> Refracted by Outer Glass Capsule!)
+  const liquidR = barR * 0.70; // 0.168 (encloses innerTrackR = 0.64*barR cleanly on filled side!)
   const liquidLeftLocalX = -barW * 0.5 + barR * 0.78;
   const liquidMaxLen = barW - barR * 1.56;
+
+  // Subtle Thin Frosted Tick Rings at 25%, 50%, 75% along the tube
+  const tickRingGeo = track(new THREE.TorusGeometry(barR + 0.003, 0.006, 10, 36));
+  tickRingGeo.rotateY(Math.PI * 0.5);
+  const tickRingMat = track(
+    new THREE.MeshStandardMaterial({
+      color: 0xc4e2ff,
+      emissive: 0x5c96db,
+      emissiveIntensity: 0.48,
+      roughness: 0.22,
+      metalness: 0.35,
+      transparent: true,
+      opacity: 0.55,
+      depthWrite: false,
+    })
+  );
+  const tickFracs = [0.25, 0.5, 0.75];
+  for (let i = 0; i < tickFracs.length; i++) {
+    const tickMesh = new THREE.Mesh(tickRingGeo, tickRingMat);
+    tickMesh.position.set(liquidLeftLocalX + liquidMaxLen * tickFracs[i], 0, 0);
+    tickMesh.renderOrder = 6;
+    barBounceGroup.add(tickMesh);
+  }
 
   const liquidUniforms = {
     uTime: { value: 0 },
     uFinalHour: { value: 0 },
-    uLightTheme: { value: 0 },
     uImpactFlash: { value: 0 },
     uFillStartX: { value: barCenterX + liquidLeftLocalX },
     uFillLen: { value: Math.max(0.06, liquidMaxLen * progressRatio) },
-    uColorA: { value: new THREE.Color(0x0a84ff) },
-    uColorB: { value: new THREE.Color(0x5ac8fa) },
-    uColorC: { value: new THREE.Color(0xe5f6ff) },
-    uFinalA: { value: new THREE.Color(0xff375f) },
-    uFinalB: { value: new THREE.Color(0xff7a59) },
-    uFinalC: { value: new THREE.Color(0xbf5af2) },
+    uColorA: { value: new THREE.Color(0x0036d6) },
+    uColorB: { value: new THREE.Color(0x0071ff) },
+    uColorC: { value: new THREE.Color(0x1ebeff) },
+    uFinalA: { value: new THREE.Color(0xe6003a) },
+    uFinalB: { value: new THREE.Color(0xff3b30) },
+    uFinalC: { value: new THREE.Color(0xb838ff) },
   };
   const liquidMat = track(
     new THREE.ShaderMaterial({
@@ -499,23 +816,23 @@ export function createStage3D(scene, bakedAssets) {
     })
   );
 
-  // Unit horizontal cylinder from x=0..1 so scaling .scale.x stretches smoothly with zero reallocation
   const liquidCylGeo = track(new THREE.CylinderGeometry(liquidR, liquidR, 1.0, 28, 1, false));
-  liquidCylGeo.translate(0, 0.5, 0); // local Y in [0, 1] -> after rotateZ(-PI/2), local X in [0, 1]!
+  liquidCylGeo.translate(0, 0.5, 0);
   liquidCylGeo.rotateZ(-Math.PI * 0.5);
 
   const liquidFillMesh = new THREE.Mesh(liquidCylGeo, liquidMat);
   liquidFillMesh.position.set(liquidLeftLocalX, 0, 0);
   liquidFillMesh.scale.set(Math.max(0.05, liquidMaxLen * progressRatio), 1, 1);
+  liquidFillMesh.renderOrder = 2;
   barBounceGroup.add(liquidFillMesh);
 
-  // Smooth rounded left end-cap dome of the liquid core
   const liquidCapGeo = track(new THREE.SphereGeometry(liquidR, 24, 16));
   const liquidLeftCapMesh = new THREE.Mesh(liquidCapGeo, liquidMat);
   liquidLeftCapMesh.position.set(liquidLeftLocalX, 0, 0);
+  liquidLeftCapMesh.renderOrder = 2;
   barBounceGroup.add(liquidLeftCapMesh);
 
-  // 3C. Glowing Frosted-White 3D Meniscus Orb anchored at the leading edge
+  // 3D. Glowing Frosted-Cyan/White 3D Meniscus Orb anchored at the leading edge
   const meniscusGroup = new THREE.Group();
   meniscusGroup.position.set(liquidLeftLocalX + liquidMaxLen * progressRatio, 0, 0);
   barBounceGroup.add(meniscusGroup);
@@ -524,8 +841,8 @@ export function createStage3D(scene, bakedAssets) {
   const meniscusMat = track(
     new THREE.MeshPhysicalMaterial({
       color: 0xffffff,
-      emissive: 0xdff5ff,
-      emissiveIntensity: 1.55,
+      emissive: 0x9ce2ff,
+      emissiveIntensity: 1.28,
       roughness: 0.14,
       metalness: 0.05,
       clearcoat: 1.0,
@@ -533,24 +850,25 @@ export function createStage3D(scene, bakedAssets) {
     })
   );
   const meniscusOrb = new THREE.Mesh(meniscusGeo, meniscusMat);
+  meniscusOrb.renderOrder = 3;
   meniscusGroup.add(meniscusOrb);
 
   const meniscusHaloMat = track(
     new THREE.SpriteMaterial({
       map: softGlowMap,
-      color: 0x8be2ff,
+      color: 0x4ccbff,
       transparent: true,
-      opacity: 0.72,
+      opacity: 0.56,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
     })
   );
   const meniscusHalo = new THREE.Sprite(meniscusHaloMat);
-  meniscusHalo.scale.set(0.86, 0.86, 1.0);
-  meniscusHalo.renderOrder = 5;
+  meniscusHalo.scale.set(0.88, 0.88, 1.0);
+  meniscusHalo.renderOrder = 6;
   meniscusGroup.add(meniscusHalo);
 
-  // 3D. 120 Pooled Leftward-Flowing (<-) 3D Luminous Particles inside filled volume
+  // 3E. 120 Pooled Leftward-Flowing (<-) 3D Star Particles inside filled volume
   const pPosArr = new Float32Array(PARTICLE_COUNT * 3);
   const pAlphaArr = new Float32Array(PARTICLE_COUNT);
   const pSizeArr = new Float32Array(PARTICLE_COUNT);
@@ -561,7 +879,6 @@ export function createStage3D(scene, bakedAssets) {
   const pSpeed = new Float32Array(PARTICLE_COUNT);
   const pPhase = new Float32Array(PARTICLE_COUNT);
 
-  // Deterministic pseudo-random init so first frame looks balanced & lush
   let pSeed = 1337;
   const nextRand = () => {
     pSeed = (pSeed * 1664525 + 1013904223) >>> 0;
@@ -569,15 +886,14 @@ export function createStage3D(scene, bakedAssets) {
   };
 
   for (let i = 0; i < PARTICLE_COUNT; i++) {
-    pNormX[i] = nextRand(); // 0 (left end) .. 1 (meniscus right tip)
-    const ang = (nextRand() * 2 - 1) * 1.15; // spread across front inner liquid arc
+    pNormX[i] = nextRand();
+    const ang = (nextRand() * 2 - 1) * 1.15;
     const r = liquidR * (0.35 + nextRand() * 0.72);
-    pOffY[i] = Math.sin(ang) * r * 0.78;
-    // Place in luminous front band inside outer crystal wall (0.165..0.215) so never depth-occluded by liquid core
-    pOffZ[i] = liquidR + 0.008 + nextRand() * (barR - liquidR - 0.025);
-    pSpeed[i] = 0.08 + nextRand() * 0.16; // normalized leftward velocity
+    pOffY[i] = Math.sin(ang) * r * 0.76;
+    pOffZ[i] = liquidR + 0.009 + nextRand() * (barR - liquidR - 0.022);
+    pSpeed[i] = 0.08 + nextRand() * 0.16;
     pPhase[i] = nextRand() * Math.PI * 2;
-    pSizeArr[i] = 0.048 + nextRand() * 0.072;
+    pSizeArr[i] = 0.050 + nextRand() * 0.074;
   }
 
   const particleGeo = track(new THREE.BufferGeometry());
@@ -590,9 +906,9 @@ export function createStage3D(scene, bakedAssets) {
 
   const particleUniforms = {
     uMap: { value: bakedAssets.particleTex },
-    uTint: { value: new THREE.Color(0xe6f8ff) },
+    uTint: { value: new THREE.Color(0xfff5dc) }, // Crisp warm white-gold starlight against vivid cobalt-cyan!
     uPixelRatio: { value: 1.0 },
-    uOpacityScale: { value: 0.92 },
+    uOpacityScale: { value: 0.96 },
   };
   const particleMat = track(
     new THREE.ShaderMaterial({
@@ -607,12 +923,12 @@ export function createStage3D(scene, bakedAssets) {
   );
   const particlesMesh = new THREE.Points(particleGeo, particleMat);
   particlesMesh.frustumCulled = false;
-  particlesMesh.renderOrder = 5;
+  particlesMesh.renderOrder = 6;
   barBounceGroup.add(particlesMesh);
 
-  // 3E. Pooled Expanding Luminous Caustic Ring Waves along the glass bar on impact
-  const causticBandGeo = track(new THREE.TorusGeometry(barR + 0.004, 0.007, 10, 32));
-  causticBandGeo.rotateY(Math.PI * 0.5); // Wraps delicately around the horizontal bar tube!
+  // 3F. Pooled Expanding Luminous Caustic Ring Waves along the glass bar on impact
+  const causticBandGeo = track(new THREE.TorusGeometry(barR + 0.005, 0.007, 10, 32));
+  causticBandGeo.rotateY(Math.PI * 0.5);
   const causticTopGeo = track(new THREE.RingGeometry(0.04, 0.062, 28));
   causticTopGeo.rotateX(-Math.PI * 0.5);
 
@@ -660,8 +976,15 @@ export function createStage3D(scene, bakedAssets) {
   let barImpactFlash = 0;
 
   /* --------------------------------------------------------------------------
-     4. 3D Sculpted Cupertino Liquid Glass Miniature Apple Tree
+     4. 3D Sculpted Cupertino Liquid Glass Christmas Apple Tree
         at (BAR_CONFIG.treeX = 3.78, BAR_CONFIG.treeBaseY = -1.04)
+        - Frosted crystal plinth + brushed titanium trunk
+        - 3 sculpted layered scalloped emerald-pine Liquid Glass tiers (ZERO ConeGeometry!)
+        - Glowing 3D Crystal Gold Star Topper + warm additive halo
+        - 15 twinkling warm golden & ruby fairy-light beads
+        - Graceful spiralling thin golden metallic ribbon garland
+        - Subtle frosted-snow specular crest highlights
+        - 6 hanging regrowing 3D crystal apples + golden long-press charge ring
   -------------------------------------------------------------------------- */
   const treeGroup = new THREE.Group();
   treeGroup.position.set(BAR_CONFIG.treeX, BAR_CONFIG.treeBaseY, 0.0);
@@ -757,21 +1080,21 @@ export function createStage3D(scene, bakedAssets) {
   chargeDiscMesh.visible = false;
   treeGroup.add(chargeDiscMesh);
 
-  // Swaying upper tree hierarchy (trunk + branches + canopy + 6 hanging apples)
+  // Swaying upper Christmas tree hierarchy
   const treeSwayGroup = new THREE.Group();
   treeSwayGroup.position.set(0, 0.10, 0);
   treeGroup.add(treeSwayGroup);
 
-  // 4C. Sleek Tapered Brushed-Titanium Sculpted Trunk & Curved Forks
+  // 4C. Sleek Tapered Brushed-Titanium Sculpted Trunk
   const trunkProfile = [
     new THREE.Vector2(0.165, 0.0),
-    new THREE.Vector2(0.132, 0.12),
-    new THREE.Vector2(0.098, 0.32),
-    new THREE.Vector2(0.082, 0.58),
-    new THREE.Vector2(0.078, 0.84),
-    new THREE.Vector2(0.092, 1.04),
-    new THREE.Vector2(0.045, 1.16),
-    new THREE.Vector2(0.002, 1.18),
+    new THREE.Vector2(0.130, 0.12),
+    new THREE.Vector2(0.102, 0.32),
+    new THREE.Vector2(0.088, 0.54),
+    new THREE.Vector2(0.072, 0.92),
+    new THREE.Vector2(0.048, 1.38),
+    new THREE.Vector2(0.022, 1.72),
+    new THREE.Vector2(0.002, 1.76),
   ];
   const trunkGeo = track(new THREE.LatheGeometry(trunkProfile, 28));
   trunkGeo.computeVertexNormals();
@@ -781,35 +1104,7 @@ export function createStage3D(scene, bakedAssets) {
   treeSwayGroup.add(trunkMesh);
   treeHitMeshes.push(trunkMesh);
 
-  // 3 Curved Organic Branch Forks arching gracefully into the canopy
-  const branchSpecs = [
-    [
-      [0.0, 0.78, 0.0],
-      [-0.14, 0.98, 0.06],
-      [-0.34, 1.22, 0.10],
-    ],
-    [
-      [0.0, 0.82, 0.0],
-      [0.16, 1.02, -0.05],
-      [0.36, 1.24, -0.08],
-    ],
-    [
-      [0.0, 0.88, 0.0],
-      [0.02, 1.14, 0.14],
-      [-0.04, 1.38, 0.22],
-    ],
-  ];
-  for (let i = 0; i < branchSpecs.length; i++) {
-    const pts = branchSpecs[i].map((p) => new THREE.Vector3(p[0], p[1], p[2]));
-    const curve = new THREE.CatmullRomCurve3(pts);
-    const bGeo = track(new THREE.TubeGeometry(curve, 14, 0.042, 12, false));
-    const bMesh = new THREE.Mesh(bGeo, titaniumMat);
-    bMesh.castShadow = true;
-    treeSwayGroup.add(bMesh);
-    treeHitMeshes.push(bMesh);
-  }
-
-  // Cute Translucent Glass Sprout Leaf on the trunk
+  // Cute Translucent Glass Sprout Leaf near the trunk base
   const sproutLeafMat = track(
     new THREE.MeshPhysicalMaterial({
       color: 0x38e072,
@@ -824,75 +1119,320 @@ export function createStage3D(scene, bakedAssets) {
     })
   );
   const sproutLeafMesh = new THREE.Mesh(bakedAssets.leafGeo, sproutLeafMat);
-  sproutLeafMesh.position.set(0.075, 0.44, 0.05);
+  sproutLeafMesh.position.set(0.082, 0.28, 0.06);
   sproutLeafMesh.rotation.set(0.18, 0.25, 0.42);
-  sproutLeafMesh.scale.setScalar(0.36);
+  sproutLeafMesh.scale.setScalar(0.32);
   treeSwayGroup.add(sproutLeafMesh);
 
-  // 4D. Plush Multi-Lobe Sculpted Translucent Emerald-Jade Liquid Glass Canopy
+  // 4D. 3 Sculpted Layered Scalloped Emerald-Pine Liquid Glass Tiers (ZERO ConeGeometry!)
   const canopyGroup = new THREE.Group();
-  canopyGroup.position.set(0, 1.48, 0);
+  canopyGroup.position.set(0, 0.0, 0);
   treeSwayGroup.add(canopyGroup);
 
-  const canopyGlassMat = track(
+  const pineGlassMat = track(
     new THREE.MeshPhysicalMaterial({
-      color: 0x2fd66c,
-      attenuationColor: new THREE.Color(0x0c7a38),
-      attenuationDistance: 1.35,
-      transmission: 0.62,
-      thickness: 1.2,
-      ior: 1.42,
+      color: 0x1fc763,
+      attenuationColor: new THREE.Color(0x075e2c),
+      attenuationDistance: 1.25,
+      transmission: 0.58,
+      thickness: 1.15,
+      ior: 1.44,
       roughness: 0.14,
       metalness: 0.02,
       clearcoat: 1.0,
       clearcoatRoughness: 0.05,
-      envMapIntensity: 1.55,
-      emissive: 0x0b4a22,
-      emissiveIntensity: 0.28,
+      envMapIntensity: 1.58,
+      emissive: 0x0a4220,
+      emissiveIntensity: 0.32,
     })
   );
 
-  // Warm inner jade subsurface luminescence core so canopy glows like sunlit Cupertino art glass
-  const canopyInnerMat = track(
+  // Luminous emerald-pine subsurface heart (smooth sculpted Lathe cupola, zero ConeGeometry)
+  const coreProfile = [
+    new THREE.Vector2(0.002, 0.48),
+    new THREE.Vector2(0.36, 0.50),
+    new THREE.Vector2(0.42, 0.62),
+    new THREE.Vector2(0.31, 0.88),
+    new THREE.Vector2(0.32, 1.04),
+    new THREE.Vector2(0.21, 1.28),
+    new THREE.Vector2(0.22, 1.42),
+    new THREE.Vector2(0.11, 1.66),
+    new THREE.Vector2(0.045, 1.80),
+    new THREE.Vector2(0.002, 1.84),
+  ];
+  const pineCoreGeo = track(new THREE.LatheGeometry(coreProfile, 28));
+  pineCoreGeo.computeVertexNormals();
+  const pineInnerMat = track(
     new THREE.MeshStandardMaterial({
-      color: 0x26c760,
-      emissive: 0x168f44,
-      emissiveIntensity: 0.55,
-      roughness: 0.42,
+      color: 0x1eb858,
+      emissive: 0x107839,
+      emissiveIntensity: 0.62,
+      roughness: 0.38,
       metalness: 0.0,
     })
   );
-  const canopyLobeGeo = track(new THREE.SphereGeometry(1.0, 32, 24));
+  const pineCoreMesh = new THREE.Mesh(pineCoreGeo, pineInnerMat);
+  canopyGroup.add(pineCoreMesh);
 
-  const innerCoreMesh = new THREE.Mesh(canopyLobeGeo, canopyInnerMat);
-  innerCoreMesh.scale.set(0.46, 0.40, 0.42);
-  innerCoreMesh.position.set(0, 0.02, -0.02);
-  canopyGroup.add(innerCoreMesh);
+  // Subtle Frosted-Snow Specular Crest Highlight material on pine tier shoulders
+  const frostCrestMat = track(
+    new THREE.MeshPhysicalMaterial({
+      color: 0xeaf7ff,
+      emissive: 0x456e92,
+      emissiveIntensity: 0.32,
+      roughness: 0.22,
+      metalness: 0.04,
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.06,
+      transparent: true,
+      opacity: 0.38,
+      depthWrite: false,
+      envMapIntensity: 1.6,
+    })
+  );
 
-  // 7 sculptural overlapping pillowy glass lobes (iconic miniature Apple Glass figurine!)
-  const canopyLobes = [
-    { pos: [0.0, 0.16, 0.0], scale: [0.56, 0.50, 0.52] },
-    { pos: [-0.40, -0.04, 0.08], scale: [0.44, 0.39, 0.41] },
-    { pos: [0.42, -0.02, 0.04], scale: [0.43, 0.38, 0.40] },
-    { pos: [-0.22, 0.32, -0.10], scale: [0.39, 0.35, 0.38] },
-    { pos: [0.24, 0.30, 0.10], scale: [0.38, 0.34, 0.36] },
-    { pos: [0.02, -0.14, 0.26], scale: [0.40, 0.33, 0.34] },
-    { pos: [0.0, 0.02, -0.26], scale: [0.44, 0.38, 0.36] },
+  const lobeGeo = track(new THREE.SphereGeometry(1.0, 26, 20));
+  const frostCapGeo = track(new THREE.SphereGeometry(1.0, 20, 12, 0, Math.PI * 2, 0, Math.PI * 0.42));
+
+  // Build 3 sculpted scalloped pine bough tiers tapering gracefully upward
+  const tierSpecs = [
+    {
+      y: 0.64,
+      ringR: 0.40,
+      count: 7,
+      phase: 0.22,
+      lobeScale: [0.33, 0.24, 0.31],
+      tiltDown: 0.26,
+      hubScale: [0.46, 0.28, 0.46],
+    },
+    {
+      y: 1.07,
+      ringR: 0.29,
+      count: 6,
+      phase: 0.68,
+      lobeScale: [0.27, 0.21, 0.25],
+      tiltDown: 0.24,
+      hubScale: [0.35, 0.25, 0.35],
+    },
+    {
+      y: 1.46,
+      ringR: 0.17,
+      count: 5,
+      phase: 0.15,
+      lobeScale: [0.20, 0.17, 0.19],
+      tiltDown: 0.20,
+      hubScale: [0.24, 0.21, 0.24],
+    },
   ];
 
-  for (let i = 0; i < canopyLobes.length; i++) {
-    const l = canopyLobes[i];
-    const lobeMesh = new THREE.Mesh(canopyLobeGeo, canopyGlassMat);
-    lobeMesh.position.set(l.pos[0], l.pos[1], l.pos[2]);
-    lobeMesh.scale.set(l.scale[0], l.scale[1], l.scale[2]);
-    lobeMesh.castShadow = true;
-    lobeMesh.receiveShadow = true;
-    canopyGroup.add(lobeMesh);
-    treeHitMeshes.push(lobeMesh);
+  for (let t = 0; t < tierSpecs.length; t++) {
+    const tier = tierSpecs[t];
+
+    // Smooth central glass pillow bridging each tier cleanly
+    const hubMesh = new THREE.Mesh(lobeGeo, pineGlassMat);
+    hubMesh.position.set(0, tier.y + 0.05, 0);
+    hubMesh.scale.set(tier.hubScale[0], tier.hubScale[1], tier.hubScale[2]);
+    hubMesh.castShadow = true;
+    hubMesh.receiveShadow = true;
+    canopyGroup.add(hubMesh);
+    treeHitMeshes.push(hubMesh);
+
+    for (let k = 0; k < tier.count; k++) {
+      const ang = tier.phase + (k / tier.count) * Math.PI * 2;
+      const ca = Math.cos(ang);
+      const sa = Math.sin(ang);
+
+      const lobeHolder = new THREE.Group();
+      lobeHolder.position.set(ca * tier.ringR, tier.y, sa * tier.ringR);
+      lobeHolder.rotation.y = -ang;
+      lobeHolder.rotation.z = -tier.tiltDown;
+
+      const lobeMesh = new THREE.Mesh(lobeGeo, pineGlassMat);
+      lobeMesh.scale.set(tier.lobeScale[0], tier.lobeScale[1], tier.lobeScale[2]);
+      lobeMesh.castShadow = true;
+      lobeMesh.receiveShadow = true;
+      lobeHolder.add(lobeMesh);
+      treeHitMeshes.push(lobeMesh);
+
+      // Subtle frosted-snow specular cap nestled along the upper crest of each pine lobe
+      const frostMesh = new THREE.Mesh(frostCapGeo, frostCrestMat);
+      frostMesh.position.set(0.012, 0.010, 0);
+      frostMesh.scale.set(
+        tier.lobeScale[0] * 0.94,
+        tier.lobeScale[1] * 0.96,
+        tier.lobeScale[2] * 0.94
+      );
+      frostMesh.renderOrder = 3;
+      lobeHolder.add(frostMesh);
+
+      canopyGroup.add(lobeHolder);
+    }
   }
 
-  // Invisible ergonomic hit-volume around full tree so mobile & desktop clicks always feel effortless
-  const hitProxyGeo = track(new THREE.CapsuleGeometry(0.82, 1.35, 8, 16));
+  // Smooth sculpted teardrop cupola spire crown (LatheGeometry, zero ConeGeometry!)
+  const spireProfile = [
+    new THREE.Vector2(0.002, 1.54),
+    new THREE.Vector2(0.20, 1.56),
+    new THREE.Vector2(0.185, 1.64),
+    new THREE.Vector2(0.135, 1.73),
+    new THREE.Vector2(0.078, 1.81),
+    new THREE.Vector2(0.032, 1.87),
+    new THREE.Vector2(0.002, 1.89),
+  ];
+  const spireGeo = track(new THREE.LatheGeometry(spireProfile, 28));
+  spireGeo.computeVertexNormals();
+  const spireMesh = new THREE.Mesh(spireGeo, pineGlassMat);
+  spireMesh.castShadow = true;
+  spireMesh.receiveShadow = true;
+  canopyGroup.add(spireMesh);
+  treeHitMeshes.push(spireMesh);
+
+  // 4E. Graceful Thin Golden Metallic Ribbon Garland spiralling gently around the 3 tiers
+  const garlandPts = [];
+  const garlandSteps = 44;
+  for (let i = 0; i <= garlandSteps; i++) {
+    const u = i / garlandSteps; // 0 (bottom skirt) -> 1 (upper crown)
+    const turns = 2.65;
+    const ang = -0.5 + u * Math.PI * 2 * turns;
+    const y = 0.56 + u * 1.14;
+    // Gently hug the 3 tapering pine tiers with delicate scallop wave
+    const baseR = 0.72 * (1.0 - u * 0.68) + 0.03 * Math.sin(u * Math.PI * 6.0);
+    garlandPts.push(new THREE.Vector3(Math.cos(ang) * baseR, y, Math.sin(ang) * baseR));
+  }
+  const garlandCurve = new THREE.CatmullRomCurve3(garlandPts);
+  const garlandGeo = track(new THREE.TubeGeometry(garlandCurve, 108, 0.017, 10, false));
+  const garlandMat = track(
+    new THREE.MeshPhysicalMaterial({
+      color: 0xffe28a,
+      emissive: 0x996212,
+      emissiveIntensity: 0.48,
+      metalness: 0.88,
+      roughness: 0.16,
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.06,
+      envMapIntensity: 1.75,
+    })
+  );
+  const garlandMesh = new THREE.Mesh(garlandGeo, garlandMat);
+  garlandMesh.castShadow = true;
+  canopyGroup.add(garlandMesh);
+
+  // 4F. Glowing 3D Crystal Gold Star Topper (starTopperGeo catching Karis Bloom!)
+  const starCollarGeo = track(new THREE.CylinderGeometry(0.026, 0.038, 0.09, 16));
+  const starCollarMesh = new THREE.Mesh(starCollarGeo, garlandMat);
+  starCollarMesh.position.set(0, 1.88, 0);
+  canopyGroup.add(starCollarMesh);
+
+  const starTopperGroup = new THREE.Group();
+  starTopperGroup.position.set(0, 2.02, 0);
+  canopyGroup.add(starTopperGroup);
+
+  const starMat = track(
+    new THREE.MeshPhysicalMaterial({
+      color: 0xffe88c,
+      emissive: 0xffb824,
+      emissiveIntensity: 1.52,
+      metalness: 0.68,
+      roughness: 0.12,
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.04,
+      envMapIntensity: 1.85,
+    })
+  );
+  const starMesh = new THREE.Mesh(bakedAssets.starTopperGeo, starMat);
+  starMesh.scale.setScalar(0.88);
+  starMesh.castShadow = true;
+  starTopperGroup.add(starMesh);
+  treeHitMeshes.push(starMesh);
+
+  const starHaloMat = track(
+    new THREE.SpriteMaterial({
+      map: softGlowMap,
+      color: 0xffd86b,
+      transparent: true,
+      opacity: 0.72,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    })
+  );
+  const starHaloSprite = new THREE.Sprite(starHaloMat);
+  starHaloSprite.scale.set(0.92, 0.92, 1.0);
+  starHaloSprite.renderOrder = 5;
+  starTopperGroup.add(starHaloSprite);
+
+  // 4G. 15 Delicate Warm Golden & Ruby Fairy-Light Ornament Beads (twinkling gently in update!)
+  const fairyGeo = track(new THREE.SphereGeometry(0.036, 14, 10));
+  const fairyMats = [
+    track(
+      new THREE.MeshStandardMaterial({
+        color: 0xfff0a8,
+        emissive: 0xffcc44,
+        emissiveIntensity: 1.45,
+        roughness: 0.14,
+        metalness: 0.25,
+      })
+    ),
+    track(
+      new THREE.MeshStandardMaterial({
+        color: 0xffe89c,
+        emissive: 0xffb62e,
+        emissiveIntensity: 1.35,
+        roughness: 0.14,
+        metalness: 0.25,
+      })
+    ),
+    track(
+      new THREE.MeshStandardMaterial({
+        color: 0xff6b8b,
+        emissive: 0xff2d55,
+        emissiveIntensity: 1.40,
+        roughness: 0.14,
+        metalness: 0.20,
+      })
+    ),
+    track(
+      new THREE.MeshStandardMaterial({
+        color: 0xff7c98,
+        emissive: 0xff3b69,
+        emissiveIntensity: 1.30,
+        roughness: 0.14,
+        metalness: 0.20,
+      })
+    ),
+  ];
+
+  const fairySpecs = [
+    // Tier 1 skirt beads (6)
+    { ang: 0.15, y: 0.62, r: 0.72, matIdx: 0 },
+    { ang: 1.05, y: 0.67, r: 0.70, matIdx: 2 },
+    { ang: 1.98, y: 0.60, r: 0.72, matIdx: 1 },
+    { ang: 2.95, y: 0.66, r: 0.71, matIdx: 3 },
+    { ang: 4.02, y: 0.61, r: 0.72, matIdx: 0 },
+    { ang: 5.15, y: 0.68, r: 0.70, matIdx: 2 },
+    // Tier 2 middle beads (5)
+    { ang: 0.55, y: 1.06, r: 0.54, matIdx: 1 },
+    { ang: 1.65, y: 1.11, r: 0.52, matIdx: 0 },
+    { ang: 2.75, y: 1.04, r: 0.54, matIdx: 2 },
+    { ang: 3.92, y: 1.10, r: 0.52, matIdx: 1 },
+    { ang: 5.20, y: 1.05, r: 0.54, matIdx: 3 },
+    // Tier 3 upper crown beads (4)
+    { ang: 0.25, y: 1.46, r: 0.35, matIdx: 2 },
+    { ang: 1.75, y: 1.50, r: 0.34, matIdx: 0 },
+    { ang: 3.30, y: 1.45, r: 0.35, matIdx: 3 },
+    { ang: 4.85, y: 1.52, r: 0.33, matIdx: 1 },
+  ];
+
+  const fairyBeads = [];
+  for (let i = 0; i < fairySpecs.length; i++) {
+    const sp = fairySpecs[i];
+    const bead = new THREE.Mesh(fairyGeo, fairyMats[sp.matIdx]);
+    bead.position.set(Math.cos(sp.ang) * sp.r, sp.y, Math.sin(sp.ang) * sp.r);
+    canopyGroup.add(bead);
+    fairyBeads.push({ mesh: bead, phase: i * 0.93 });
+  }
+
+  // Invisible ergonomic hit-volume around full Christmas tree (plinth -> star)
+  const hitProxyGeo = track(new THREE.CapsuleGeometry(0.84, 1.45, 8, 16));
   const hitProxyMat = track(
     new THREE.MeshBasicMaterial({
       color: 0xffffff,
@@ -903,18 +1443,18 @@ export function createStage3D(scene, bakedAssets) {
     })
   );
   const hitProxyMesh = new THREE.Mesh(hitProxyGeo, hitProxyMat);
-  hitProxyMesh.position.set(0, 1.18, 0.12);
+  hitProxyMesh.position.set(0, 1.16, 0.10);
   treeSwayGroup.add(hitProxyMesh);
   treeHitMeshes.push(hitProxyMesh);
 
-  // 4E. 6 Hanging 3D Crystal Apples nestled visibly in the canopy
+  // 4H. 6 Hanging 3D Crystal Apples nestled visibly across the 3 Christmas pine tiers
   const hangingMaterials = {
     ruby: track(
       new THREE.MeshPhysicalMaterial({
         color: 0xff2d55,
         emissive: 0x5c081b,
-        emissiveIntensity: 0.38,
-        transmission: 0.34,
+        emissiveIntensity: 0.42,
+        transmission: 0.32,
         thickness: 0.45,
         ior: 1.48,
         roughness: 0.08,
@@ -928,8 +1468,8 @@ export function createStage3D(scene, bakedAssets) {
       new THREE.MeshPhysicalMaterial({
         color: 0xdcf0ff,
         emissive: 0x264b6e,
-        emissiveIntensity: 0.32,
-        transmission: 0.42,
+        emissiveIntensity: 0.36,
+        transmission: 0.40,
         thickness: 0.45,
         ior: 1.5,
         roughness: 0.07,
@@ -943,8 +1483,8 @@ export function createStage3D(scene, bakedAssets) {
       new THREE.MeshPhysicalMaterial({
         color: 0x34e068,
         emissive: 0x0b5222,
-        emissiveIntensity: 0.38,
-        transmission: 0.38,
+        emissiveIntensity: 0.42,
+        transmission: 0.36,
         thickness: 0.45,
         ior: 1.46,
         roughness: 0.09,
@@ -956,26 +1496,27 @@ export function createStage3D(scene, bakedAssets) {
     ),
   };
 
-  const budGeo = track(new THREE.SphereGeometry(0.065, 16, 12));
+  const budGeo = track(new THREE.SphereGeometry(0.062, 16, 12));
   const budMat = track(
     new THREE.MeshBasicMaterial({
-      color: 0xf4fbff,
+      color: 0xfff6dc,
       transparent: true,
       opacity: 0.95,
     })
   );
 
+  // Positioned cleanly on outer front/side pine boughs across Tiers 1, 2 & 3
   const treeSlotSpecs = [
-    { pos: [-0.42, -0.06, 0.44], variant: 'ruby', rotZ: 0.16 },
-    { pos: [0.36, 0.02, 0.42], variant: 'silver', rotZ: -0.14 },
-    { pos: [-0.08, 0.28, 0.46], variant: 'ruby', rotZ: 0.06 },
-    { pos: [0.16, -0.22, 0.48], variant: 'jade', rotZ: -0.10 },
-    { pos: [-0.34, 0.24, 0.34], variant: 'silver', rotZ: 0.20 },
-    { pos: [0.46, 0.22, 0.28], variant: 'ruby', rotZ: -0.18 },
+    { pos: [-0.46, 0.72, 0.56], variant: 'ruby', rotZ: 0.15 },
+    { pos: [0.46, 0.76, 0.54], variant: 'silver', rotZ: -0.14 },
+    { pos: [0.02, 0.64, 0.72], variant: 'jade', rotZ: 0.05 },
+    { pos: [-0.36, 1.15, 0.44], variant: 'silver', rotZ: 0.18 },
+    { pos: [0.34, 1.16, 0.44], variant: 'ruby', rotZ: -0.16 },
+    { pos: [-0.04, 1.48, 0.38], variant: 'ruby', rotZ: 0.08 },
   ];
 
   const treeSlots = [];
-  const appleHangScale = 0.145;
+  const appleHangScale = 0.140;
 
   for (let i = 0; i < treeSlotSpecs.length; i++) {
     const spec = treeSlotSpecs[i];
@@ -995,7 +1536,7 @@ export function createStage3D(scene, bakedAssets) {
     appleWrap.add(stemMesh);
 
     const leafMesh = new THREE.Mesh(bakedAssets.leafGeo, sproutLeafMat);
-    leafMesh.position.set(0.012, 0.135, 0.0);
+    leafMesh.position.set(0.012, 0.130, 0.0);
     leafMesh.rotation.set(0.2, 0.3, 0.35);
     leafMesh.scale.setScalar(appleHangScale * 0.9);
     appleWrap.add(leafMesh);
@@ -1003,7 +1544,6 @@ export function createStage3D(scene, bakedAssets) {
     slotHolder.add(appleWrap);
     treeHitMeshes.push(appleMesh);
 
-    // Tiny glowing white bud shown during regrowth transition
     const budMesh = new THREE.Mesh(budGeo, budMat);
     budMesh.visible = false;
     slotHolder.add(budMesh);
@@ -1014,7 +1554,7 @@ export function createStage3D(scene, bakedAssets) {
       slotHolder,
       appleWrap,
       budMesh,
-      state: 'ready', // 'ready' | 'delay' | 'regrow'
+      state: 'ready',
       timer: 0,
       scale: 1.0,
       scaleVel: 0.0,
@@ -1034,7 +1574,7 @@ export function createStage3D(scene, bakedAssets) {
 
   function getCanopySpawnPos() {
     treeSwayGroup.updateWorldMatrix(true, false);
-    _tmpWorldPos.set(-0.18, 1.56, 0.34);
+    _tmpWorldPos.set(-0.22, 1.32, 0.44);
     treeSwayGroup.localToWorld(_tmpWorldPos);
     return {
       x: _tmpWorldPos.x,
@@ -1067,7 +1607,6 @@ export function createStage3D(scene, bakedAssets) {
       }
     }
 
-    // All 6 slots regrowing during rapid tapping -> smoothly spawn right from canopy
     const pos = getCanopySpawnPos();
     return {
       x: pos.x,
@@ -1091,7 +1630,6 @@ export function createStage3D(scene, bakedAssets) {
     barTiltVel += (-localX / (barW * 0.5)) * 0.42 * s;
     barImpactFlash = Math.min(1.0, barImpactFlash + 0.55 * s);
 
-    // Activate next pooled expanding luminous caustic ring wave
     const wave = causticPool[nextCausticIdx];
     nextCausticIdx = (nextCausticIdx + 1) % CAUSTIC_POOL_SIZE;
     wave.active = true;
@@ -1101,7 +1639,7 @@ export function createStage3D(scene, bakedAssets) {
     wave.strength = s;
     _tmpColor.set(colorHex || '#5ac8fa');
     wave.bandMat.color.copy(_tmpColor);
-    wave.bandMat.opacity = currentTheme === 'light' ? 0.26 : 0.34;
+    wave.bandMat.opacity = 0.36;
     wave.bandLeft.visible = true;
     wave.bandRight.visible = true;
     wave.topRing.visible = true;
@@ -1115,6 +1653,25 @@ export function createStage3D(scene, bakedAssets) {
     chargeGlowTarget = clamp(Number.isFinite(amount) ? amount : 0, 0, 1);
   }
 
+  function setPortraitMode(isPortrait) {
+    isPortraitMode = Boolean(isPortrait);
+    clockXTarget = isPortraitMode ? portraitClockX : barCenterX;
+    clockYTarget = isPortraitMode ? BAR_CONFIG.clockYPortrait : BAR_CONFIG.clockY;
+    clockScaleTarget = isPortraitMode ? 1.12 : 1.0;
+    // Snap immediately if called during initial boot layout before first rendered frame
+    if (!hasRunUpdate) {
+      clockXCurrent = clockXTarget;
+      clockYCurrent = clockYTarget;
+      clockScaleCurrent = clockScaleTarget;
+      clockGroup.position.set(clockXCurrent, clockYCurrent, 0.0);
+      clockGroup.scale.setScalar(clockScaleCurrent);
+    }
+  }
+
+  function getClockY() {
+    return clockYCurrent;
+  }
+
   function updateCountdownDigits(state) {
     if (!state) return;
     const str = `${state.hStr || '00'}${state.mStr || '00'}${state.sStr || '00'}`;
@@ -1124,12 +1681,11 @@ export function createStage3D(scene, bakedAssets) {
         digitChars[i] = ch;
         const nextGeo = bakedAssets.digitGeometries[ch] || bakedAssets.digitGeometries['0'];
         digitSlots[i].mesh.geometry = nextGeo;
-        // Tactile 3D spring lift & micro tilt on changed digit
         digitLiftVel[i] += 1.65;
         digitTiltVel[i] += 3.2;
       }
     }
-    const dim = !state.isReached && (state.secs % 2 === 1);
+    const dim = !state.isReached && state.secs % 2 === 1;
     colonTargetDim = dim ? 1.0 : 0.0;
   }
 
@@ -1138,164 +1694,20 @@ export function createStage3D(scene, bakedAssets) {
     finalHourTarget = isFinalHour ? 1.0 : 0.0;
   }
 
-  function setTheme(themeName) {
-    const isLight = themeName === 'light';
-    currentTheme = isLight ? 'light' : 'dark';
-
-    if (isLight) {
-      // Gallery Alabaster Light (#F5F5F7) Look-Dev Calibration
-      floorMat.color.setHex(0xeef0f5);
-      floorMat.roughness = 0.48;
-      floorMat.metalness = 0.03;
-      floorMat.envMapIntensity = 0.65;
-      shadowMat.color.setHex(0x1b2434);
-      shadowMat.opacity = 0.16;
-
-      // High-contrast sculpted Space-Black Titanium digits on light gallery canvas
-      digitMat.color.setHex(0x1c1e24);
-      digitMat.metalness = 0.62;
-      digitMat.roughness = 0.22;
-      digitMat.clearcoat = 1.0;
-      digitMat.clearcoatRoughness = 0.08;
-      digitMat.envMapIntensity = 1.18;
-      digitMat.emissive.setHex(0x000000);
-      digitMat.emissiveIntensity = 0.0;
-
-      colonMat.color.setHex(0x0071e3);
-      colonMat.emissive.setHex(0x0a84ff);
-      colonMat.emissiveIntensity = 0.45;
-
-      // Crystal-clear optical glass capsule over rich vivid Apple Sapphire liquid on #F5F5F7
-      outerBarMat.color.setHex(0xffffff);
-      outerBarMat.transmission = 0.92;
-      outerBarMat.attenuationColor.setHex(0x6cb4ff);
-      outerBarMat.attenuationDistance = 1.8;
-      outerBarMat.envMapIntensity = 0.95;
-      innerTrackMat.color.setHex(0x64748b);
-      innerTrackMat.opacity = 0.34;
-      rimMat.color.setHex(0xffffff);
-      rimMat.opacity = 0.48;
-
-      liquidUniforms.uLightTheme.value = 1.0;
-      liquidUniforms.uColorA.value.setHex(0x0047b3);
-      liquidUniforms.uColorB.value.setHex(0x0071e3);
-      liquidUniforms.uColorC.value.setHex(0x38a3ff);
-
-      meniscusMat.emissive.setHex(0x78c8ff);
-      meniscusMat.emissiveIntensity = 0.72;
-      meniscusHaloMat.color.setHex(0x0071e3);
-      meniscusHaloMat.opacity = 0.34;
-
-      particleUniforms.uTint.value.setHex(0xffffff);
-      particleUniforms.uOpacityScale.value = 0.95;
-
-      // Plinth, titanium trunk & jewel-saturated canopy/hanging apples in Light mode
-      plinthMat.color.setHex(0xffffff);
-      plinthMat.transmission = 0.78;
-      plinthMat.envMapIntensity = 0.95;
-      titaniumMat.color.setHex(0x687282);
-      titaniumMat.envMapIntensity = 1.05;
-
-      canopyGlassMat.color.setHex(0x1cb854);
-      canopyGlassMat.transmission = 0.42;
-      canopyGlassMat.emissive.setHex(0x073618);
-      canopyGlassMat.emissiveIntensity = 0.14;
-      canopyInnerMat.emissiveIntensity = 0.28;
-
-      hangingMaterials.ruby.transmission = 0.20;
-      hangingMaterials.ruby.color.setHex(0xe61945);
-      hangingMaterials.silver.transmission = 0.24;
-      hangingMaterials.silver.color.setHex(0x94c2ec);
-      hangingMaterials.jade.transmission = 0.22;
-      hangingMaterials.jade.color.setHex(0x16b34a);
-
-      for (let i = 0; i < ribbons.length; i++) {
-        const r = ribbons[i];
-        r.mat.color.setHex(r.cfg.lightColor);
-        r.mat.emissive.setHex(r.cfg.lightColor);
-        r.mat.emissiveIntensity = r.cfg.lightIntensity;
-      }
-    } else {
-      // Obsidian Pro Studio Dark (#000000) Look-Dev Calibration
-      floorMat.color.setHex(0x060910);
-      floorMat.roughness = 0.34;
-      floorMat.metalness = 0.12;
-      floorMat.envMapIntensity = 0.85;
-      shadowMat.color.setHex(0x03060d);
-      shadowMat.opacity = 0.36;
-
-      // Gleaming Titanium-Silver Liquid Glass digits
-      digitMat.color.setHex(0xeef5ff);
-      digitMat.metalness = 0.72;
-      digitMat.roughness = 0.15;
-      digitMat.clearcoat = 1.0;
-      digitMat.clearcoatRoughness = 0.05;
-      digitMat.envMapIntensity = 1.55;
-      digitMat.emissive.setHex(0x1b304e);
-      digitMat.emissiveIntensity = 0.26;
-
-      colonMat.color.setHex(0x9fd8ff);
-      colonMat.emissive.setHex(0x3ea8ff);
-      colonMat.emissiveIntensity = 0.95;
-
-      outerBarMat.color.setHex(0xffffff);
-      outerBarMat.transmission = 0.86;
-      outerBarMat.attenuationColor.setHex(0xcdeaff);
-      outerBarMat.attenuationDistance = 2.8;
-      outerBarMat.envMapIntensity = 1.65;
-      innerTrackMat.color.setHex(0x0d1526);
-      innerTrackMat.opacity = 0.24;
-      rimMat.color.setHex(0xeaf6ff);
-      rimMat.opacity = 0.44;
-
-      liquidUniforms.uLightTheme.value = 0.0;
-      liquidUniforms.uColorA.value.setHex(0x0a84ff);
-      liquidUniforms.uColorB.value.setHex(0x5ac8fa);
-      liquidUniforms.uColorC.value.setHex(0xe5f6ff);
-
-      meniscusMat.emissive.setHex(0xdff5ff);
-      meniscusMat.emissiveIntensity = 1.55;
-      meniscusHaloMat.color.setHex(0x8be2ff);
-      meniscusHaloMat.opacity = 0.72;
-
-      particleUniforms.uTint.value.setHex(0xe6f8ff);
-      particleUniforms.uOpacityScale.value = 0.92;
-
-      plinthMat.color.setHex(0xeaf4ff);
-      plinthMat.transmission = 0.72;
-      plinthMat.envMapIntensity = 1.45;
-      titaniumMat.color.setHex(0xbac6d6);
-      titaniumMat.envMapIntensity = 1.35;
-
-      canopyGlassMat.color.setHex(0x2fd66c);
-      canopyGlassMat.transmission = 0.62;
-      canopyGlassMat.emissive.setHex(0x0b4a22);
-      canopyGlassMat.emissiveIntensity = 0.28;
-      canopyInnerMat.emissiveIntensity = 0.55;
-
-      hangingMaterials.ruby.transmission = 0.34;
-      hangingMaterials.ruby.color.setHex(0xff2d55);
-      hangingMaterials.silver.transmission = 0.42;
-      hangingMaterials.silver.color.setHex(0xdcf0ff);
-      hangingMaterials.jade.transmission = 0.38;
-      hangingMaterials.jade.color.setHex(0x34e068);
-
-      for (let i = 0; i < ribbons.length; i++) {
-        const r = ribbons[i];
-        r.mat.color.setHex(r.cfg.darkColor);
-        r.mat.emissive.setHex(r.cfg.darkColor);
-        r.mat.emissiveIntensity = r.cfg.darkIntensity;
-      }
-    }
-  }
+  // Obsidian Dark ONLY — retained as a safe no-op for backward compatibility
+  function setTheme() {}
 
   /* --------------------------------------------------------------------------
      HOT LOOP UPDATE (ZERO allocations!)
   -------------------------------------------------------------------------- */
   function update(dt, nowSec, timeScale = 1.0) {
+    hasRunUpdate = true;
     const safeDt = clamp(Number.isFinite(dt) ? dt : 0.016, 0.0001, 0.05);
     const scaledDt = safeDt * clamp(Number.isFinite(timeScale) ? timeScale : 1.0, 0.02, 2.0);
     const tSec = Number.isFinite(nowSec) ? nowSec : 0;
+
+    // 0. Nocturnal frosted grass breeze uniform
+    grassShaderUniforms.uTime.value = tSec;
 
     // 1. Drift optical light ribbons smoothly behind the Liquid Glass capsule
     for (let i = 0; i < ribbons.length; i++) {
@@ -1304,7 +1716,30 @@ export function createStage3D(scene, bakedAssets) {
       r.mesh.rotation.z = Math.cos(tSec * r.cfg.speed * 0.7 + r.cfg.phase) * 0.025;
     }
 
-    // 2. Smooth 3D clock digit tick springs & colon pulse
+    // 2. Smooth 3D clock vertical portrait elevation + optical centering/scale + digit tick springs & colon pulse
+    const clockLerp = Math.min(1, safeDt * 10.0);
+    if (
+      Math.abs(clockYTarget - clockYCurrent) > 0.0005 ||
+      Math.abs(clockXTarget - clockXCurrent) > 0.0005 ||
+      Math.abs(clockScaleTarget - clockScaleCurrent) > 0.0005
+    ) {
+      clockXCurrent += (clockXTarget - clockXCurrent) * clockLerp;
+      clockYCurrent += (clockYTarget - clockYCurrent) * clockLerp;
+      clockScaleCurrent += (clockScaleTarget - clockScaleCurrent) * clockLerp;
+      clockGroup.position.set(clockXCurrent, clockYCurrent, 0.0);
+      clockGroup.scale.setScalar(clockScaleCurrent);
+    } else if (
+      clockYCurrent !== clockYTarget ||
+      clockXCurrent !== clockXTarget ||
+      clockScaleCurrent !== clockScaleTarget
+    ) {
+      clockXCurrent = clockXTarget;
+      clockYCurrent = clockYTarget;
+      clockScaleCurrent = clockScaleTarget;
+      clockGroup.position.set(clockXCurrent, clockYCurrent, 0.0);
+      clockGroup.scale.setScalar(clockScaleCurrent);
+    }
+
     const dStiff = 190.0;
     const dDamp = 18.0;
     for (let i = 0; i < 6; i++) {
@@ -1322,13 +1757,12 @@ export function createStage3D(scene, bakedAssets) {
     }
 
     colonSmoothDim += (colonTargetDim - colonSmoothDim) * Math.min(1, safeDt * 12.0);
-    const baseColonEmissive = currentTheme === 'light' ? 0.45 : 0.95;
-    colonMat.emissiveIntensity = baseColonEmissive * (1.0 - colonSmoothDim * 0.62);
+    colonMat.emissiveIntensity = 0.95 * (1.0 - colonSmoothDim * 0.62);
     const colonScale = digitScale * (1.0 - colonSmoothDim * 0.05);
     colonMeshes[0].scale.setScalar(colonScale);
     colonMeshes[1].scale.setScalar(colonScale);
 
-    // 3. Liquid Glass Progress Bar fill, meniscus & spring dip
+    // 3. High-Visibility Liquid Glass Progress Bar fill, meniscus & spring dip
     progressRatio += (targetProgressRatio - progressRatio) * Math.min(1, safeDt * 6.5);
     finalHourSmooth += (finalHourTarget - finalHourSmooth) * Math.min(1, safeDt * 3.5);
     barImpactFlash = Math.max(0, barImpactFlash - safeDt * 2.8);
@@ -1339,14 +1773,13 @@ export function createStage3D(scene, bakedAssets) {
 
     const meniscusPulse = 1.0 + Math.sin(tSec * 3.2) * 0.04;
     meniscusOrb.scale.setScalar(meniscusPulse);
-    meniscusHalo.scale.set(0.84 * meniscusPulse, 0.84 * meniscusPulse, 1.0);
+    meniscusHalo.scale.set(0.86 * meniscusPulse, 0.86 * meniscusPulse, 1.0);
 
     liquidUniforms.uTime.value = tSec;
     liquidUniforms.uFinalHour.value = finalHourSmooth;
     liquidUniforms.uImpactFlash.value = barImpactFlash;
     liquidUniforms.uFillLen.value = filledLen;
 
-    // Bar cushion spring
     const barAccY = -165.0 * barDipY - 14.5 * barDipVel;
     barDipVel += barAccY * scaledDt;
     barDipY += barDipVel * scaledDt;
@@ -1358,13 +1791,12 @@ export function createStage3D(scene, bakedAssets) {
     barBounceGroup.position.y = clamp(barDipY, -0.18, 0.14);
     barBounceGroup.rotation.z = clamp(barTiltZ, -0.045, 0.045);
 
-    // 4. 120 Pooled Leftward-Flowing (<-) Luminous Particles inside filled glass capsule
+    // 4. 120 Pooled Leftward-Flowing (<-) Star Particles inside filled glass capsule
     const fillSpan = Math.max(0.18, filledLen);
     for (let i = 0; i < PARTICLE_COUNT; i++) {
-      // Strictly RIGHT -> LEFT flow (pNormX decreases!)
       let nx = pNormX[i] - pSpeed[i] * scaledDt;
       if (nx < 0.0) {
-        nx = 0.94 + (pPhase[i] * 0.0095) % 0.06;
+        nx = 0.94 + ((pPhase[i] * 0.0095) % 0.06);
       }
       pNormX[i] = nx;
 
@@ -1377,7 +1809,6 @@ export function createStage3D(scene, bakedAssets) {
       pPosArr[i3 + 1] = ly;
       pPosArr[i3 + 2] = lz;
 
-      // Smoothly emerge from meniscus orb (nx ~ 1) and fade cleanly at left end-cap (nx ~ 0)
       const fadeLeft = nx < 0.14 ? nx / 0.14 : 1.0;
       const fadeRight = nx > 0.90 ? (1.0 - nx) / 0.10 : 1.0;
       const twinkle = 0.68 + 0.32 * Math.sin(tSec * 3.8 + pPhase[i]);
@@ -1411,12 +1842,12 @@ export function createStage3D(scene, bakedAssets) {
       w.bandRight.position.x = clamp(rx, -halfSpan, halfSpan);
 
       const fade = (1.0 - u) * (1.0 - u);
-      w.bandMat.opacity = fade * (currentTheme === 'light' ? 0.26 : 0.34);
+      w.bandMat.opacity = fade * 0.36;
       const ringScale = 1.0 + easeOut * (1.65 + w.strength * 0.55);
       w.topRing.scale.setScalar(ringScale);
     }
 
-    // 6. 3D Apple Tree Sway, Golden Charge Ring & Hanging Apple Regrowth
+    // 6. 3D Christmas Apple Tree Sway, Star Shimmer, Fairy Twinkle, Charge Ring & Apple Regrowth
     chargeGlowSmooth += (chargeGlowTarget - chargeGlowSmooth) * Math.min(1, safeDt * 10.0);
     if (chargeGlowSmooth > 0.005) {
       chargeRingMesh.visible = true;
@@ -1428,14 +1859,13 @@ export function createStage3D(scene, bakedAssets) {
       chargeRingMat.emissiveIntensity = 0.6 + chargeGlowSmooth * 2.4;
 
       chargeDiscMesh.scale.setScalar(0.85 + chargeGlowSmooth * 0.45);
-      chargeDiscMat.opacity = chargeGlowSmooth * (currentTheme === 'light' ? 0.34 : 0.52);
+      chargeDiscMat.opacity = chargeGlowSmooth * 0.52;
     } else {
       chargeRingMesh.visible = false;
       chargeDiscMesh.visible = false;
     }
 
-    // Subtle idle breeze + impact spring + long-press charge anticipation tremor
-    const breeze = Math.sin(tSec * 1.25) * 0.016;
+    const breeze = Math.sin(tSec * 1.25) * 0.015;
     const chargeTremor = chargeGlowSmooth > 0.05 ? Math.sin(tSec * 36.0) * 0.018 * chargeGlowSmooth : 0.0;
 
     const swayAcc = -95.0 * treeSwayAngle - 10.5 * treeSwayVel;
@@ -1451,6 +1881,24 @@ export function createStage3D(scene, bakedAssets) {
     const sxz = 1.0 / Math.sqrt(Math.max(0.75, sy));
     treeSwayGroup.scale.set(sxz, sy, sxz);
 
+    // Subtle holiday star rotation & warm golden shimmer
+    const starPulse = 1.0 + Math.sin(tSec * 2.6) * 0.06;
+    starTopperGroup.rotation.y = Math.sin(tSec * 0.65) * 0.28;
+    starMat.emissiveIntensity = 1.38 + Math.sin(tSec * 2.6) * 0.24 + chargeGlowSmooth * 0.6;
+    starHaloSprite.scale.set(0.90 * starPulse, 0.90 * starPulse, 1.0);
+    starHaloMat.opacity = 0.66 + Math.sin(tSec * 2.6) * 0.10;
+
+    // Gentle holiday fairy-light twinkle across the 4 phase-grouped materials & beads
+    fairyMats[0].emissiveIntensity = 1.15 + 0.55 * (0.5 + 0.5 * Math.sin(tSec * 2.8));
+    fairyMats[1].emissiveIntensity = 1.10 + 0.55 * (0.5 + 0.5 * Math.sin(tSec * 3.1 + 1.8));
+    fairyMats[2].emissiveIntensity = 1.10 + 0.55 * (0.5 + 0.5 * Math.sin(tSec * 2.5 + 3.2));
+    fairyMats[3].emissiveIntensity = 1.05 + 0.55 * (0.5 + 0.5 * Math.sin(tSec * 3.4 + 4.7));
+    for (let i = 0; i < fairyBeads.length; i++) {
+      const b = fairyBeads[i];
+      const sc = 0.92 + 0.14 * (0.5 + 0.5 * Math.sin(tSec * 3.2 + b.phase));
+      b.mesh.scale.setScalar(sc);
+    }
+
     // Update 6 hanging crystal apple slots (idle gentle sway + 1.1s delay -> glowing bud -> spring pop)
     for (let i = 0; i < treeSlots.length; i++) {
       const slot = treeSlots[i];
@@ -1458,7 +1906,6 @@ export function createStage3D(scene, bakedAssets) {
         slot.appleWrap.rotation.z = Math.sin(tSec * 1.8 + slot.phase) * 0.055;
       } else if (slot.state === 'delay') {
         slot.timer -= scaledDt;
-        // Show cute glowing white bud during the final 0.35s before pop
         if (slot.timer <= 0.35 && slot.timer > 0) {
           slot.budMesh.visible = true;
           const budU = 1.0 - slot.timer / 0.35;
@@ -1487,9 +1934,6 @@ export function createStage3D(scene, bakedAssets) {
     }
   }
 
-  // Initialize default dark theme cleanly
-  setTheme('dark');
-
   function dispose() {
     scene.remove(group);
     for (let i = 0; i < disposables.length; i++) {
@@ -1499,6 +1943,7 @@ export function createStage3D(scene, bakedAssets) {
 
   return {
     group,
+    clockGroup,
     treeHitMeshes,
     barGroup,
     pickTreeSlot,
@@ -1506,6 +1951,8 @@ export function createStage3D(scene, bakedAssets) {
     impulseTree,
     impulseBar,
     setChargeGlow,
+    setPortraitMode,
+    getClockY,
     updateCountdownDigits,
     updateProgress,
     setTheme,

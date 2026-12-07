@@ -3,7 +3,12 @@ import assert from 'node:assert/strict';
 import {
   MAX_APPLES,
   MAX_HALVES,
+  MAX_GIFTS,
   GIANT_APPLE_CHANCE,
+  GIFT_DROP_CHANCE,
+  GIFT_POP_CHANCE,
+  GIFT_BONUS_MS,
+  GIFT_SCAM_DELAY_MS,
   TAP_SPLIT_CHANCE,
   BULLET_TIME_DURATION,
   BULLET_TIME_SCALE,
@@ -26,7 +31,12 @@ function localMs(year, month1, day, h, m, s, ms = 0) {
 test('exported constants and BAR_CONFIG invariants', () => {
   assert.equal(MAX_APPLES, 24);
   assert.equal(MAX_HALVES, 10);
+  assert.equal(MAX_GIFTS, 6);
   assert.equal(GIANT_APPLE_CHANCE, 0.08);
+  assert.equal(GIFT_DROP_CHANCE, 0.16);
+  assert.equal(GIFT_POP_CHANCE, 0.72);
+  assert.equal(GIFT_BONUS_MS, 60000);
+  assert.equal(GIFT_SCAM_DELAY_MS, 10000);
   assert.equal(TAP_SPLIT_CHANCE, 0.35);
   assert.equal(BULLET_TIME_DURATION, 2.4);
   assert.equal(BULLET_TIME_SCALE, 0.085);
@@ -36,6 +46,7 @@ test('exported constants and BAR_CONFIG invariants', () => {
   assert.ok(Math.abs(BAR_CONFIG.barRightX - BAR_CONFIG.barLeftX - BAR_CONFIG.barWidth) < 1e-6);
   assert.ok(BAR_CONFIG.treeX > BAR_CONFIG.barRightX);
   assert.ok(BAR_CONFIG.surfaceY > BAR_CONFIG.centerY);
+  assert.ok(BAR_CONFIG.clockYPortrait > BAR_CONFIG.clockY, 'Portrait clock Y must sit higher than desktop');
   for (const [k, v] of Object.entries(BAR_CONFIG)) {
     assert.ok(Number.isFinite(v), `BAR_CONFIG.${k} must be finite`);
   }
@@ -51,6 +62,7 @@ test('computeCountdown: normal daytime', () => {
   assert.equal(state.hStr, '09');
   assert.equal(state.mStr, '29');
   assert.equal(state.sStr, '00');
+  assert.equal(state.bonusTimeMs, 0);
   assert.equal(state.isFinalHour, false);
   assert.equal(state.isReached, false);
   assert.ok(state.progressRatio > 0.6 && state.progressRatio < 0.62);
@@ -58,6 +70,70 @@ test('computeCountdown: normal daytime', () => {
   assert.equal(state.dateLabel, '2026年12月7日 星期一');
   assert.equal(state.clockLabel, '当前 14:30:00');
   assert.match(state.statusLabel, /距离今日结束还剩 9 小时 29 分钟/);
+});
+
+test('computeCountdown: bonusTimeMs (+60_000 ms) adds +1 min, lowers progressRatio, and reverts cleanly at 0', () => {
+  const now = localMs(2026, 12, 7, 14, 30, 0, 0);
+  const base = computeCountdown(now, 0);
+  const boosted = computeCountdown(now, GIFT_BONUS_MS);
+  const reverted = computeCountdown(now, 0);
+
+  // Exact +60_000 ms (+1 minute)
+  assert.equal(boosted.bonusTimeMs, 60000);
+  assert.equal(boosted.remainingMs - base.remainingMs, 60000);
+  assert.equal(boosted.hrs, 9);
+  assert.equal(boosted.mins, 30);
+  assert.equal(boosted.secs, 0);
+  assert.equal(boosted.hStr, '09');
+  assert.equal(boosted.mStr, '30');
+  assert.equal(boosted.sStr, '00');
+
+  // Effective day span grew from 1439 min to 1440 min -> progressRatio & progressPct drop cleanly
+  assert.ok(boosted.progressRatio < base.progressRatio, 'progressRatio must decrease when +1:00 bonus is active');
+  assert.ok(boosted.progressPct < base.progressPct, 'progressPct must decrease when +1:00 bonus is active');
+  const expectedBoostedRatio = (14.5 * 60) / (23 * 60 + 60);
+  assert.ok(Math.abs(boosted.progressRatio - expectedBoostedRatio) < 1e-9);
+
+  // Reverting bonusTimeMs = 0 restores exact real countdown
+  assert.deepEqual(reverted, base);
+
+  // Minute-to-hour rollover: 22:59:30 -> base remaining 00:59:30 (final hour); +60s -> 01:00:30 (leaves final hour)
+  const rolloverMs = localMs(2026, 12, 7, 22, 59, 30, 0);
+  const rollBase = computeCountdown(rolloverMs, 0);
+  const rollBoost = computeCountdown(rolloverMs, GIFT_BONUS_MS);
+  assert.equal(rollBase.hStr, '00');
+  assert.equal(rollBase.mStr, '59');
+  assert.equal(rollBase.sStr, '30');
+  assert.equal(rollBase.isFinalHour, true);
+  assert.equal(rollBoost.hStr, '01');
+  assert.equal(rollBoost.mStr, '00');
+  assert.equal(rollBoost.sStr, '30');
+  assert.equal(rollBoost.isFinalHour, false);
+  assert.ok(rollBoost.progressRatio < rollBase.progressRatio);
+
+  // Bonus at 23:59:00 temporarily adds +01:00 and drops progressRatio below 1, then snaps back to reached at 0
+  const atDeadline = localMs(2026, 12, 7, 23, 59, 0, 0);
+  const deadBoost = computeCountdown(atDeadline, GIFT_BONUS_MS);
+  assert.equal(deadBoost.isReached, false);
+  assert.equal(deadBoost.remainingMs, 60000);
+  assert.equal(deadBoost.hStr, '00');
+  assert.equal(deadBoost.mStr, '01');
+  assert.equal(deadBoost.sStr, '00');
+  assert.ok(deadBoost.progressRatio < 1 && deadBoost.progressRatio > 0.99);
+  const deadRevert = computeCountdown(atDeadline, 0);
+  assert.equal(deadRevert.isReached, true);
+  assert.equal(deadRevert.remainingMs, 0);
+  assert.equal(deadRevert.progressRatio, 1);
+
+  // Stacking multiple bonuses (+120_000 ms) and sanitizing negative/NaN bonus inputs
+  const doubleBoost = computeCountdown(now, GIFT_BONUS_MS * 2);
+  assert.equal(doubleBoost.remainingMs - base.remainingMs, 120000);
+  assert.equal(doubleBoost.mStr, '31');
+  assert.ok(doubleBoost.progressRatio < boosted.progressRatio);
+
+  assert.deepEqual(computeCountdown(now, -60000), base);
+  assert.deepEqual(computeCountdown(now, Number.NaN), base);
+  assert.deepEqual(computeCountdown(now, Number.POSITIVE_INFINITY), base);
 });
 
 test('computeCountdown: final hour (23:15:00)', () => {
@@ -125,54 +201,77 @@ test('computeCountdown: progress bounds [0, 1] across entire day & Date/invalid 
   assert.ok(fromNaN.progressRatio >= 0 && fromNaN.progressRatio <= 1);
 });
 
-test('rollTreeDrop: NEVER returns pre-split halves, respects ~8% Giant probability and forceGiant', () => {
-  // Deterministic sweep across [0, 1)
+test('rollTreeDrop: ALWAYS isSplit === false, ~8% Giant, ~16% Gift Box, weighted normal apples, forceGiant & forceGift', () => {
   let giantCount = 0;
-  const counts = { ruby: 0, silver: 0, jade: 0, giant: 0 };
+  let giftCount = 0;
+  const counts = { ruby: 0, silver: 0, jade: 0, giant: 0, gift: 0 };
   const samples = 10000;
 
   for (let i = 0; i < samples; i++) {
     const r = i / samples;
     const drop = rollTreeDrop({ rng: () => r });
     assert.equal(drop.isSplit, false, 'Tree drops must NEVER be pre-split halves');
+    assert.ok(!(drop.isGiant && drop.isGift), 'Drop cannot be both Giant Apple and Gift Box');
+
     if (drop.isGiant) {
       giantCount++;
+      assert.equal(drop.isGift, false);
       assert.equal(drop.variant, 'giant');
+    } else if (drop.isGift) {
+      giftCount++;
+      assert.equal(drop.isGiant, false);
+      assert.equal(drop.variant, 'gift');
     } else {
+      assert.equal(drop.isGift, false);
+      assert.equal(drop.isGiant, false);
       assert.ok(['ruby', 'silver', 'jade'].includes(drop.variant), `valid variant ${drop.variant}`);
     }
     counts[drop.variant]++;
   }
 
   const giantRatio = giantCount / samples;
+  const giftRatio = giftCount / samples;
   assert.ok(
     Math.abs(giantRatio - GIANT_APPLE_CHANCE) < 0.005,
     `Expected giant ratio near ${GIANT_APPLE_CHANCE}, got ${giantRatio}`
   );
+  assert.ok(
+    Math.abs(giftRatio - GIFT_DROP_CHANCE) < 0.005,
+    `Expected gift ratio near ${GIFT_DROP_CHANCE}, got ${giftRatio}`
+  );
   assert.ok(counts.ruby > counts.silver && counts.silver > counts.jade);
 
-  // Boundary check right below and at GIANT_APPLE_CHANCE
-  const below = rollTreeDrop({ rng: () => GIANT_APPLE_CHANCE - 1e-6 });
-  assert.equal(below.isGiant, true);
-  assert.equal(below.isSplit, false);
-  assert.equal(below.variant, 'giant');
+  // Boundary checks at GIANT_APPLE_CHANCE (0.08) and GIANT_APPLE_CHANCE + GIFT_DROP_CHANCE (0.24)
+  const belowGiant = rollTreeDrop({ rng: () => GIANT_APPLE_CHANCE - 1e-6 });
+  assert.deepEqual(belowGiant, { isGift: false, isGiant: true, isSplit: false, variant: 'giant' });
 
-  const atThreshold = rollTreeDrop({ rng: () => GIANT_APPLE_CHANCE });
-  assert.equal(atThreshold.isGiant, false);
-  assert.equal(atThreshold.isSplit, false);
-  assert.equal(atThreshold.variant, 'ruby');
+  const atGiftStart = rollTreeDrop({ rng: () => GIANT_APPLE_CHANCE });
+  assert.deepEqual(atGiftStart, { isGift: true, isGiant: false, isSplit: false, variant: 'gift' });
+
+  const belowGiftEnd = rollTreeDrop({ rng: () => GIANT_APPLE_CHANCE + GIFT_DROP_CHANCE - 1e-6 });
+  assert.deepEqual(belowGiftEnd, { isGift: true, isGiant: false, isSplit: false, variant: 'gift' });
+
+  const atNormalStart = rollTreeDrop({ rng: () => GIANT_APPLE_CHANCE + GIFT_DROP_CHANCE });
+  assert.deepEqual(atNormalStart, { isGift: false, isGiant: false, isSplit: false, variant: 'ruby' });
 
   // forceGiant always produces whole giant apple regardless of rng
-  for (const val of [0, 0.5, 0.999, Number.NaN]) {
+  for (const val of [0, 0.15, 0.5, 0.999, Number.NaN]) {
     const forced = rollTreeDrop({ forceGiant: true, rng: () => val });
-    assert.equal(forced.isGiant, true);
-    assert.equal(forced.isSplit, false);
-    assert.equal(forced.variant, 'giant');
+    assert.deepEqual(forced, { isGift: false, isGiant: true, isSplit: false, variant: 'giant' });
   }
+
+  // forceGift always produces 3D Christmas Gift Box regardless of rng (and takes priority)
+  for (const val of [0, 0.01, 0.5, 0.999, Number.NaN]) {
+    const forced = rollTreeDrop({ forceGift: true, rng: () => val });
+    assert.deepEqual(forced, { isGift: true, isGiant: false, isSplit: false, variant: 'gift' });
+  }
+  assert.deepEqual(
+    rollTreeDrop({ forceGift: true, forceGiant: true, rng: () => 0.01 }),
+    { isGift: true, isGiant: false, isSplit: false, variant: 'gift' }
+  );
 });
 
 test('computeComboTier: milestones strictly at positive multiples of 10, color shifts per 10-tier, monotonic scale', () => {
-  // Check milestone flag across 0..55
   for (let c = 0; c <= 55; c++) {
     const tier = computeComboTier(c);
     const expectedMilestone = c > 0 && c % 10 === 0;
@@ -231,7 +330,7 @@ test('computeComboTier: milestones strictly at positive multiples of 10, color s
   }
 });
 
-test('planEvictions: enforces MAX_APPLES = 24 and MAX_HALVES = 10', () => {
+test('planEvictions: enforces MAX_APPLES = 24, MAX_HALVES = 10, and MAX_GIFTS = 6', () => {
   // Whole apple cap (24)
   assert.equal(planEvictions(0, 1, MAX_APPLES), 0);
   assert.equal(planEvictions(23, 1, MAX_APPLES), 0);
@@ -246,6 +345,11 @@ test('planEvictions: enforces MAX_APPLES = 24 and MAX_HALVES = 10', () => {
   assert.equal(planEvictions(8, 6, MAX_HALVES), 4);
   // Cannot evict more than activeCount
   assert.equal(planEvictions(3, 12, MAX_HALVES), 3);
+
+  // Christmas Gift Box cap (6)
+  assert.equal(planEvictions(5, 1, MAX_GIFTS), 0);
+  assert.equal(planEvictions(6, 1, MAX_GIFTS), 1);
+  assert.equal(planEvictions(6, 2, MAX_GIFTS), 2);
 
   // Guard against negative / NaN inputs
   assert.equal(planEvictions(-2, 5, MAX_HALVES), 0);

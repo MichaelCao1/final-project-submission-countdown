@@ -3,6 +3,7 @@ import {
   BAR_CONFIG,
   MAX_APPLES,
   MAX_HALVES,
+  MAX_GIFTS,
   computeCountdown,
 } from './countdown_math.js';
 import { createPerfMonitor } from './perf.js';
@@ -13,11 +14,16 @@ import { createStage3D } from './stage_3d.js';
 import { createAudioEngine } from './audio.js';
 import { createApplePhysics } from './apples_physics.js';
 
-const THEME_STORAGE_KEY = 'apple-inc-countdown-theme';
-const INITIAL_HINT = '点/长按右侧 3D 苹果树掉落苹果 · 划切大大苹果触发子弹时间';
+const INITIAL_HINT = '点/长按圣诞苹果树掉苹果或礼盒 · 划切大大苹果触发子弹时间';
+const DEFAULT_SCAM_MESSAGE = "That's a scam. 加油继续干吧！";
 
 function clamp(v, lo, hi) {
   return v < lo ? lo : v > hi ? hi : v;
+}
+
+function computeIsPortrait(width, height) {
+  const safeH = Math.max(1, height);
+  return (width < safeH && width <= 640) || width / safeH < 0.85;
 }
 
 function bindInstantPress(el) {
@@ -31,22 +37,18 @@ function bindInstantPress(el) {
 }
 
 async function boot() {
-  const rootEl = document.documentElement;
   const canvas = document.getElementById('viewport3d');
   const loadingScreenEl = document.getElementById('loading-screen');
   const loadingFillEl = document.getElementById('loadingFill');
   const loadingLabelEl = document.getElementById('loadingLabel');
 
   const dateMetaEl = document.getElementById('dateMeta');
-  const clockCaptionEl = document.getElementById('clockCaption');
   const barHeaderRowEl = document.getElementById('barHeaderRow');
   const barScaleRowEl = document.getElementById('barScaleRow');
   const progressPercentEl = document.getElementById('progressPercent');
   const liveClockInlineEl = document.getElementById('liveClockInline');
   const srTimerReadoutEl = document.getElementById('srTimerReadout');
 
-  const themeDarkBtn = document.getElementById('themeDarkBtn');
-  const themeLightBtn = document.getElementById('themeLightBtn');
   const resetCameraBtn = document.getElementById('resetCameraBtn');
   const soundToggleBtn = document.getElementById('soundToggleBtn');
   const soundOnSvg = document.getElementById('soundOnSvg');
@@ -54,6 +56,11 @@ async function boot() {
 
   const appleCounterTextEl = document.getElementById('appleCounterText');
   const harvestBtnEl = document.getElementById('harvestBtn');
+
+  const bonusToastLayerEl = document.getElementById('bonusToastLayer');
+  const scamBannerEl = document.getElementById('scamBanner');
+  const scamDeltaTagEl = document.getElementById('scamDeltaTag');
+  const scamBannerTextEl = document.getElementById('scamBannerText');
 
   const comboHudEl = document.getElementById('comboHud');
   const comboBadgeEl = document.getElementById('comboBadge');
@@ -70,25 +77,9 @@ async function boot() {
   bindInstantPress(soundToggleBtn);
   bindInstantPress(harvestBtnEl);
 
-  // Restore saved theme before baking so loading screen & chrome match immediately
-  let currentTheme = 'dark';
-  try {
-    const saved = localStorage.getItem(THEME_STORAGE_KEY);
-    if (saved === 'light' || saved === 'dark') {
-      currentTheme = saved;
-    }
-  } catch (_) {}
-
-  function applyThemeDOM(mode) {
-    const isLight = mode === 'light';
-    rootEl.setAttribute('data-theme', isLight ? 'light' : 'dark');
-    if (themeDarkBtn) themeDarkBtn.setAttribute('aria-pressed', String(!isLight));
-    if (themeLightBtn) themeLightBtn.setAttribute('aria-pressed', String(isLight));
-  }
-  applyThemeDOM(currentTheme);
-
   let viewW = Math.max(1, window.innerWidth);
   let viewH = Math.max(1, window.innerHeight);
+  let isPortrait = computeIsPortrait(viewW, viewH);
 
   let postprocess = null;
   let studio = null;
@@ -107,47 +98,50 @@ async function boot() {
     },
   });
 
-  // 2. Cupertino Studio WebGL2 Renderer & Lighting Rig
+  // 2. Obsidian Dark Studio WebGL2 Renderer & Lighting Rig
   studio = createStudioRenderer(canvas);
   studio.resize(viewW, viewH);
 
-  // 3. Staged Async Startup Pre-Baking (PMREM, Titanium/Flesh textures, 3D Digits & Apples)
+  // 3. Staged Async Startup Pre-Baking (Obsidian PMREM, Meadow/Titanium/Flesh, 3D Digits, Apples, Gifts & Grass)
   bakedAssets = await bakeStudioAssets(studio.renderer, (ratio, label) => {
     const pct = clamp(Math.round(ratio * 100), 8, 100);
     if (loadingFillEl) loadingFillEl.style.width = `${pct}%`;
     if (loadingLabelEl && label) loadingLabelEl.textContent = label;
   });
 
-  studio.applyTheme(currentTheme, bakedAssets);
+  studio.applyTheme(bakedAssets);
 
-  // 4. 5-Pass Cupertino Optical Glass HDR Post-Processing
+  // 4. 5-Pass Obsidian Dark HDR Optical Post-Processing
   postprocess = createPostProcess(studio.renderer, perf);
-  postprocess.setTheme(currentTheme);
   postprocess.resize(viewW, viewH, perf.scale);
   cachedFlags = postprocess.getFlags();
 
-  // 5. Full 3D Stage (Clock, Liquid Glass Capsule, 120 Leftward Particles, 3D Apple Tree)
+  // 5. Full 3D Stage (Elevated Clock, High-Vis Glass Bar, Frosted Meadow, 3D Christmas Apple Tree)
   stage3D = createStage3D(studio.scene, bakedAssets);
-  stage3D.setTheme(currentTheme);
+  stage3D.setPortraitMode(isPortrait);
 
-  // 6. Synthesized Web Audio Crystal Engine + 2.2s Studio Reverb
+  // 6. Synthesized Web Audio Crystal & Holiday Engine + 2.2s Studio Reverb
   const audio = createAudioEngine();
 
-  // State tracking for HUD updates
+  // State tracking for HUD, Gift Bonus & Scam Prank
+  let bonusTimeMs = 0;
+  let scamBannerVisible = false;
+  let scamBannerText = '';
+  let scamBannerHideTimer = null;
+
   let hasInteracted = false;
   let lastComboHitSeq = -1;
   let lastShownCombo = 0;
   let comboHideTimer = null;
   let lastDateLabel = '';
-  let lastStatusLabel = '';
   let lastClockLabel = '';
   let lastPercentText = '';
   let lastSrReadout = '';
-  let cachedCaptionHalfW = 140;
-  let lastCountdown = computeCountdown(Date.now());
+  let lastCountdown = computeCountdown(Date.now(), bonusTimeMs);
+  let lastCountdownSyncMs = Date.now();
 
-  function updateFooterUI({ totalDropped, wholeCount, halfCount }) {
-    const hasActiveOnStage = wholeCount > 0 || halfCount > 0;
+  function updateFooterUI({ totalDropped = 0, wholeCount = 0, halfCount = 0, giftCount = 0 } = {}) {
+    const hasActiveOnStage = wholeCount > 0 || halfCount > 0 || giftCount > 0;
     if (totalDropped > 0 || hasActiveOnStage) {
       hasInteracted = true;
     }
@@ -158,13 +152,76 @@ async function boot() {
       return;
     }
 
-    // Cumulative-only counter (never show "进度条上 X 颗")
+    // Cumulative-only counter (never show active count on the bar)
     if (appleCounterTextEl) {
       appleCounterTextEl.textContent = `累计掉落 ${totalDropped} 颗苹果`;
     }
     if (harvestBtnEl) {
       harvestBtnEl.hidden = !hasActiveOnStage;
     }
+  }
+
+  function showBonusToast(deltaMs, screenX, screenY) {
+    if (!bonusToastLayerEl) return;
+    const addMin = Math.max(1, Math.round(Math.abs(deltaMs || 60000) / 60000));
+    const clampedX = clamp(Number.isFinite(screenX) ? screenX : viewW * 0.5, 68, Math.max(68, viewW - 68));
+    const clampedY = clamp(Number.isFinite(screenY) ? screenY : viewH * 0.54, 108, Math.max(108, viewH - 96));
+
+    const pill = document.createElement('div');
+    pill.className = 'bonus-pop-pill';
+    pill.style.setProperty('--bx', `${clampedX.toFixed(1)}px`);
+    pill.style.setProperty('--by', `${clampedY.toFixed(1)}px`);
+
+    const iconSpan = document.createElement('span');
+    iconSpan.className = 'bonus-pop-icon';
+    iconSpan.setAttribute('aria-hidden', 'true');
+    iconSpan.textContent = '✦';
+
+    const valueSpan = document.createElement('span');
+    valueSpan.className = 'bonus-pop-value';
+    valueSpan.textContent = `+${addMin}:00`;
+
+    pill.appendChild(iconSpan);
+    pill.appendChild(valueSpan);
+    bonusToastLayerEl.appendChild(pill);
+
+    let removed = false;
+    const cleanup = () => {
+      if (removed) return;
+      removed = true;
+      if (pill.parentNode) pill.parentNode.removeChild(pill);
+    };
+    pill.addEventListener('animationend', cleanup, { once: true });
+    window.setTimeout(cleanup, 2400);
+  }
+
+  function showScamBanner(deltaMs, message) {
+    const resolvedMsg = typeof message === 'string' && message.trim() ? message.trim() : DEFAULT_SCAM_MESSAGE;
+    const subMin = Math.max(1, Math.round(Math.abs(deltaMs || 60000) / 60000));
+    const deltaLabel = `-${String(subMin).padStart(2, '0')}:00`;
+
+    scamBannerVisible = true;
+    scamBannerText = resolvedMsg;
+
+    if (scamDeltaTagEl) scamDeltaTagEl.textContent = deltaLabel;
+    if (scamBannerTextEl) scamBannerTextEl.textContent = resolvedMsg;
+
+    if (scamBannerEl) {
+      scamBannerEl.classList.remove('is-jolt');
+      void scamBannerEl.offsetWidth;
+      scamBannerEl.classList.add('is-visible', 'is-jolt');
+    }
+
+    if (scamBannerHideTimer !== null) {
+      window.clearTimeout(scamBannerHideTimer);
+    }
+    scamBannerHideTimer = window.setTimeout(() => {
+      scamBannerVisible = false;
+      if (scamBannerEl) {
+        scamBannerEl.classList.remove('is-visible', 'is-jolt');
+      }
+      scamBannerHideTimer = null;
+    }, 4500);
   }
 
   function updateComboHUD(payload) {
@@ -261,12 +318,67 @@ async function boot() {
       case 'clearChord':
         audio.playClearChord();
         break;
+      case 'giftRattle':
+        audio.playGiftRattle();
+        break;
+      case 'giftPop':
+        audio.playGiftPop();
+        break;
+      case 'fireworkLaunch':
+        audio.playFireworkLaunch();
+        break;
+      case 'fireworkBurst':
+        audio.playFireworkBurst();
+        break;
+      case 'timeBonus':
+        audio.playTimeBonus();
+        break;
+      case 'scamReveal':
+        audio.playScamReveal();
+        break;
       default:
         break;
     }
   }
 
-  // 7. 3D Apple Physics, Direct Manipulation & Giant Apple Bullet-Time Frenzy
+  // Countdown Sync (3D Digits + 3D Capsule + Projected Stage Labels + Bonus Offset)
+  function syncCountdown(nowMs) {
+    const state = computeCountdown(nowMs, bonusTimeMs);
+    lastCountdown = state;
+
+    stage3D.updateCountdownDigits(state);
+    stage3D.updateProgress(state.progressRatio, state.isFinalHour);
+
+    // Move sapphire bar accent point light along with leading meniscus orb
+    if (studio.lights && studio.lights.barAccentLight) {
+      const meniscusX = BAR_CONFIG.barLeftX + BAR_CONFIG.barWidth * state.progressRatio;
+      studio.lights.barAccentLight.position.x = meniscusX;
+    }
+
+    if (dateMetaEl && state.dateLabel !== lastDateLabel) {
+      lastDateLabel = state.dateLabel;
+      dateMetaEl.textContent = state.dateLabel;
+    }
+
+    const pctText = `${state.progressPct.toFixed(1)}%`;
+    if (progressPercentEl && pctText !== lastPercentText) {
+      lastPercentText = pctText;
+      progressPercentEl.textContent = pctText;
+    }
+
+    if (liveClockInlineEl && state.clockLabel !== lastClockLabel) {
+      lastClockLabel = state.clockLabel;
+      liveClockInlineEl.textContent = state.clockLabel;
+    }
+
+    const srText = `${state.hStr}:${state.mStr}:${state.sStr}`;
+    if (srTimerReadoutEl && srText !== lastSrReadout) {
+      lastSrReadout = srText;
+      srTimerReadoutEl.textContent = srText;
+    }
+  }
+
+  // 7. 3D Apple & Christmas Gift Physics, Confetti, Low-Air Fireworks & Giant Apple Bullet-Time
   physics = createApplePhysics({
     scene: studio.scene,
     camera: studio.camera,
@@ -282,27 +394,30 @@ async function boot() {
           comboHudEl.classList.remove('is-bullet-time');
         }
       },
+      onFireworkBloom(intensity) {
+        if (postprocess && typeof postprocess.setFireworkBloom === 'function') {
+          postprocess.setFireworkBloom(intensity);
+        }
+      },
+      onTimeBonus({ deltaMs, screenX, screenY } = {}) {
+        const addMs = Number.isFinite(deltaMs) ? deltaMs : 60000;
+        bonusTimeMs = Math.max(0, bonusTimeMs + addMs);
+        const nowWallMs = Date.now();
+        lastCountdownSyncMs = nowWallMs;
+        syncCountdown(nowWallMs);
+        showBonusToast(addMs, screenX, screenY);
+      },
+      onTimeScam({ deltaMs, message } = {}) {
+        const subMs = Number.isFinite(deltaMs) ? deltaMs : -60000;
+        bonusTimeMs = Math.max(0, bonusTimeMs + subMs);
+        const nowWallMs = Date.now();
+        lastCountdownSyncMs = nowWallMs;
+        syncCountdown(nowWallMs);
+        showScamBanner(subMs, message);
+      },
       onSfx: handleSfx,
     },
   });
-  physics.setTheme(currentTheme);
-
-  // Theme Setter (syncs DOM, Renderer, Post-Process, 3D Stage & Physics)
-  function setTheme(mode) {
-    const normalized = mode === 'light' ? 'light' : 'dark';
-    currentTheme = normalized;
-    applyThemeDOM(normalized);
-    studio.applyTheme(normalized, bakedAssets);
-    postprocess.setTheme(normalized);
-    stage3D.setTheme(normalized);
-    physics.setTheme(normalized);
-    try {
-      localStorage.setItem(THEME_STORAGE_KEY, normalized);
-    } catch (_) {}
-  }
-
-  if (themeDarkBtn) themeDarkBtn.addEventListener('click', () => setTheme('dark'));
-  if (themeLightBtn) themeLightBtn.addEventListener('click', () => setTheme('light'));
 
   if (resetCameraBtn) {
     resetCameraBtn.addEventListener('click', () => {
@@ -341,56 +456,12 @@ async function boot() {
     });
   }
 
-  // Countdown Sync (3D Digits + 3D Capsule + Projected Stage Captions)
-  function syncCountdown(nowMs) {
-    const state = computeCountdown(nowMs);
-    lastCountdown = state;
-
-    stage3D.updateCountdownDigits(state);
-    stage3D.updateProgress(state.progressRatio, state.isFinalHour);
-
-    // Move subtle sapphire bar accent point light along with leading meniscus orb
-    if (studio.lights && studio.lights.barAccentLight) {
-      const meniscusX = BAR_CONFIG.barLeftX + BAR_CONFIG.barWidth * state.progressRatio;
-      studio.lights.barAccentLight.position.x = meniscusX;
-    }
-
-    if (dateMetaEl && state.dateLabel !== lastDateLabel) {
-      lastDateLabel = state.dateLabel;
-      dateMetaEl.textContent = state.dateLabel;
-    }
-
-    if (clockCaptionEl && state.statusLabel !== lastStatusLabel) {
-      lastStatusLabel = state.statusLabel;
-      clockCaptionEl.textContent = state.statusLabel;
-      cachedCaptionHalfW = Math.min(viewW * 0.46, Math.max(96, (clockCaptionEl.offsetWidth || 220) * 0.5));
-    }
-
-    const pctText = `${state.progressPct.toFixed(1)}%`;
-    if (progressPercentEl && pctText !== lastPercentText) {
-      lastPercentText = pctText;
-      progressPercentEl.textContent = pctText;
-    }
-
-    if (liveClockInlineEl && state.clockLabel !== lastClockLabel) {
-      lastClockLabel = state.clockLabel;
-      liveClockInlineEl.textContent = state.clockLabel;
-    }
-
-    const srText = `${state.hStr}:${state.mStr}:${state.sStr}`;
-    if (srTimerReadoutEl && srText !== lastSrReadout) {
-      lastSrReadout = srText;
-      srTimerReadoutEl.textContent = srText;
-    }
-  }
-
   // Pre-allocated scratch vectors for zero-GC 3D-to-2D HUD stage label projection
   const barCenterX = (BAR_CONFIG.barLeftX + BAR_CONFIG.barRightX) * 0.5;
   const _projBarLeft = new THREE.Vector3();
   const _projBarRight = new THREE.Vector3();
   const _projBarTop = new THREE.Vector3();
   const _projBarBot = new THREE.Vector3();
-  const _projClockTop = new THREE.Vector3();
   const _projClockBot = new THREE.Vector3();
   const _projAppleTop = new THREE.Vector3();
 
@@ -399,28 +470,26 @@ async function boot() {
   let lastProjW = -1;
   let lastProjHeadY = -1;
   let lastProjScaleY = -1;
-  let lastProjCapX = -1;
-  let lastProjCapY = -1;
+  let lastProjScamY = -1;
 
   function updateProjectedLabels(force = false) {
     const cam = studio.camera;
     cam.updateMatrixWorld();
 
+    const currentClockY = typeof stage3D.getClockY === 'function' ? stage3D.getClockY() : BAR_CONFIG.clockY;
+
     _projBarLeft.set(BAR_CONFIG.barLeftX, BAR_CONFIG.centerY, 0).project(cam);
     _projBarRight.set(BAR_CONFIG.barRightX, BAR_CONFIG.centerY, 0).project(cam);
     _projBarTop.set(barCenterX, BAR_CONFIG.surfaceY, 0).project(cam);
     _projBarBot.set(barCenterX, BAR_CONFIG.centerY - BAR_CONFIG.radius, 0).project(cam);
-    _projClockTop.set(barCenterX, BAR_CONFIG.clockY + 0.64, 0).project(cam);
-    _projClockBot.set(barCenterX, BAR_CONFIG.clockY - 0.64, 0).project(cam);
-    _projAppleTop.set(barCenterX, BAR_CONFIG.surfaceY + 0.44, 0).project(cam);
+    _projClockBot.set(barCenterX, currentClockY - 0.64, 0).project(cam);
+    _projAppleTop.set(barCenterX, BAR_CONFIG.surfaceY + 0.48, 0).project(cam);
 
     const rawLeftX = (_projBarLeft.x * 0.5 + 0.5) * viewW;
     const rawRightX = (_projBarRight.x * 0.5 + 0.5) * viewW;
     const barTopPx = (-_projBarTop.y * 0.5 + 0.5) * viewH;
     const barBotPx = (-_projBarBot.y * 0.5 + 0.5) * viewH;
-    const clockTopPx = (-_projClockTop.y * 0.5 + 0.5) * viewH;
     const clockBotPx = (-_projClockBot.y * 0.5 + 0.5) * viewH;
-    const clockCenterX = (_projClockBot.x * 0.5 + 0.5) * viewW;
     const appleTopPx = (-_projAppleTop.y * 0.5 + 0.5) * viewH;
 
     const isCompact = viewW <= 640;
@@ -431,58 +500,36 @@ async function boot() {
     const barRight = clamp(rawRightX, barLeft + minBarW, viewW - minMargin);
     const barWidth = Math.max(minBarW, barRight - barLeft);
 
-    const verticalGap = Math.max(36, barTopPx - clockBotPx);
+    // Position "今日进程 / %" cleanly above resting apples/gifts and strictly below the 3D clock
+    const minHeadY = clockBotPx + (isCompact ? 18 : 22);
+    const maxHeadY = Math.max(minHeadY, barTopPx - (isCompact ? 24 : 26));
+    const preferredHeadY = appleTopPx - (isCompact ? 24 : 28);
+    const headY = clamp(preferredHeadY, minHeadY, maxHeadY);
 
-    let capX;
-    let capY;
-    let headY;
-
-    if (isCompact) {
-      // Mobile (<= 640px): place status subtitle cleanly ABOVE the 3D clock (open studio sky),
-      // avoiding the right-side 3D apple tree canopy and freeing the clock-to-bar corridor for #barHeaderRow.
-      capX = viewW * 0.5;
-      const topSafeY = 92;
-      const preferredCapAbove = clockTopPx - 36;
-      capY = clamp(preferredCapAbove, topSafeY, Math.max(topSafeY, clockTopPx - 24));
-
-      // Place "今日进程 / %" cleanly in the open gap between clock bottom and resting apple tops
-      const minHeadY = clockBotPx + 5;
-      const maxHeadY = Math.max(minHeadY, appleTopPx - 22);
-      const midCorridorY = (clockBotPx + (appleTopPx - 18)) * 0.5;
-      headY = clamp(midCorridorY, minHeadY, maxHeadY);
-    } else {
-      // Desktop: status subtitle seated cleanly under 3D clock digits
-      const capMinX = cachedCaptionHalfW + minMargin;
-      const capMaxX = Math.max(capMinX, viewW - cachedCaptionHalfW - minMargin);
-      capX = clamp(clockCenterX, capMinX, capMaxX);
-      const topSafeY = 66;
-      capY = clamp(
-        clockBotPx + clamp(verticalGap * 0.11, 8, 18),
-        topSafeY,
-        Math.max(topSafeY, viewH - 132)
-      );
-
-      // "今日进程" / "85.x%" row positioned cleanly above resting apples & below subtitle
-      const preferredHeadY = appleTopPx - 28;
-      const minHeadY = capY + 28;
-      const maxHeadY = Math.max(minHeadY, barTopPx - 28);
-      headY = clamp(preferredHeadY, minHeadY, maxHeadY);
-    }
-
-    // "00:00" / "当前 HH:MM:SS" / "23:59" row right below 3D glass capsule
+    // Position "00:00 / 当前 HH:MM:SS / 23:59" cleanly beneath the 3D glass capsule
     const scaleY = clamp(
       barBotPx + (isCompact ? 12 : 14),
       headY + 34,
-      Math.max(headY + 34, viewH - (isCompact ? 62 : 70))
+      Math.max(headY + 34, viewH - (isCompact ? 60 : 68))
     );
+
+    // Position the crimson-gold scam banner cleanly in the open clear zone right below the 3D clock
+    const scamBannerH = isCompact ? 34 : 38;
+    const corridorGap = headY - clockBotPx;
+    let scamY;
+    if (corridorGap >= scamBannerH + 18) {
+      const belowClock = clockBotPx + Math.min(20, (corridorGap - scamBannerH) * 0.38);
+      scamY = clamp(belowClock, isCompact ? 82 : 68, headY - scamBannerH - 10);
+    } else {
+      scamY = isCompact ? 84 : 70;
+    }
 
     // Round to 0.5px to avoid pointless style writes at steady state
     const rL = Math.round(barLeft * 2) * 0.5;
     const rW = Math.round(barWidth * 2) * 0.5;
     const rHeadY = Math.round(headY * 2) * 0.5;
     const rScaleY = Math.round(scaleY * 2) * 0.5;
-    const rCapX = Math.round(capX * 2) * 0.5;
-    const rCapY = Math.round(capY * 2) * 0.5;
+    const rScamY = Math.round(scamY * 2) * 0.5;
 
     if (
       force ||
@@ -490,19 +537,14 @@ async function boot() {
       rW !== lastProjW ||
       rHeadY !== lastProjHeadY ||
       rScaleY !== lastProjScaleY ||
-      rCapX !== lastProjCapX ||
-      rCapY !== lastProjCapY
+      rScamY !== lastProjScamY
     ) {
       lastProjL = rL;
       lastProjW = rW;
       lastProjHeadY = rHeadY;
       lastProjScaleY = rScaleY;
-      lastProjCapX = rCapX;
-      lastProjCapY = rCapY;
+      lastProjScamY = rScamY;
 
-      if (clockCaptionEl) {
-        clockCaptionEl.style.transform = `translate3d(${rCapX}px, ${rCapY}px, 0) translateX(-50%)`;
-      }
       if (barHeaderRowEl) {
         barHeaderRowEl.style.width = `${rW}px`;
         barHeaderRowEl.style.transform = `translate3d(${rL}px, ${rHeadY}px, 0)`;
@@ -511,11 +553,13 @@ async function boot() {
         barScaleRowEl.style.width = `${rW}px`;
         barScaleRowEl.style.transform = `translate3d(${rL}px, ${rScaleY}px, 0)`;
       }
+      if (scamBannerEl) {
+        scamBannerEl.style.setProperty('--scam-y', `${rScamY}px`);
+      }
     }
 
     if (!labelsInitialized) {
       labelsInitialized = true;
-      if (clockCaptionEl) clockCaptionEl.classList.add('is-ready');
       if (barHeaderRowEl) barHeaderRowEl.classList.add('is-ready');
       if (barScaleRowEl) barScaleRowEl.classList.add('is-ready');
     }
@@ -524,12 +568,11 @@ async function boot() {
   function handleResize() {
     viewW = Math.max(1, window.innerWidth);
     viewH = Math.max(1, window.innerHeight);
+    isPortrait = computeIsPortrait(viewW, viewH);
     studio.resize(viewW, viewH);
+    stage3D.setPortraitMode(isPortrait);
     postprocess.resize(viewW, viewH, perf.scale);
     cachedFlags = postprocess.getFlags();
-    if (clockCaptionEl && clockCaptionEl.offsetWidth > 0) {
-      cachedCaptionHalfW = Math.min(viewW * 0.46, Math.max(96, clockCaptionEl.offsetWidth * 0.5));
-    }
     updateProjectedLabels(true);
   }
   window.addEventListener('resize', handleResize);
@@ -554,9 +597,15 @@ async function boot() {
     const pState = physics.getState();
     return {
       ...pState,
-      theme: currentTheme,
+      theme: 'dark',
       maxApples: MAX_APPLES,
       maxHalves: MAX_HALVES,
+      maxGifts: MAX_GIFTS,
+      bonusTimeMs,
+      scamBannerVisible,
+      scamBannerText,
+      isPortrait,
+      clockY: typeof stage3D.getClockY === 'function' ? stage3D.getClockY() : BAR_CONFIG.clockY,
       soundEnabled: audio.isEnabled(),
       countdown: lastCountdown,
       scale: perf.scale,
@@ -569,7 +618,7 @@ async function boot() {
   window.__COUNTDOWN_3D__ = {
     getState: getCombinedState,
     dropApple(opts = {}) {
-      return physics.dropFromTree({ forceGiant: false, ...opts });
+      return physics.dropFromTree({ forceGiant: false, forceGift: false, forceApple: true, ...opts });
     },
     dropGiantApple() {
       return physics.dropFromTree({ forceGiant: true });
@@ -577,13 +626,24 @@ async function boot() {
     sliceGiantApple() {
       return physics.sliceGiantApple();
     },
+    dropGiftBox(opts = {}) {
+      return physics.dropGiftBox(opts);
+    },
+    popGiftBox(opts = {}) {
+      return physics.popGiftBox({ force: true, ...opts });
+    },
+    triggerScamNow() {
+      const res = physics.triggerScamNow();
+      return {
+        ...res,
+        bonusTimeMs,
+        scamBannerVisible,
+        scamBannerText,
+      };
+    },
     clearApples() {
       clearStageApples();
       return getCombinedState();
-    },
-    setTheme(mode) {
-      setTheme(mode);
-      return currentTheme;
     },
     resetCamera() {
       physics.resetCamera();
@@ -599,7 +659,6 @@ async function boot() {
 
   // Main RequestAnimationFrame Loop (Zero per-frame allocations)
   let prevRafMs = performance.now();
-  let lastCountdownSyncMs = Date.now();
 
   function animate(nowPerfMs) {
     requestAnimationFrame(animate);

@@ -5,7 +5,12 @@
 
 export const MAX_APPLES = 24;
 export const MAX_HALVES = 10;
+export const MAX_GIFTS = 6;
 export const GIANT_APPLE_CHANCE = 0.08;
+export const GIFT_DROP_CHANCE = 0.16;
+export const GIFT_POP_CHANCE = 0.72;
+export const GIFT_BONUS_MS = 60000;
+export const GIFT_SCAM_DELAY_MS = 10000;
 export const TAP_SPLIT_CHANCE = 0.35;
 export const BULLET_TIME_DURATION = 2.4;
 export const BULLET_TIME_SCALE = 0.085;
@@ -22,6 +27,7 @@ export const BAR_CONFIG = Object.freeze({
   treeBaseY: -1.04,
   surfaceY: -0.54,
   clockY: 1.48,
+  clockYPortrait: 3.30,
 });
 
 const WEEKDAYS = Object.freeze([
@@ -51,10 +57,13 @@ function clamp(v, lo, hi) {
 }
 
 /**
- * Computes today's countdown to 23:59:00.000 local time (00:00:00 -> 23:59:00).
+ * Computes today's countdown to 23:59:00.000 local time + optional bonusTimeMs
+ * (e.g. +60_000 ms from a popped Christmas Gift Box, which adds +1 full minute
+ * cleanly to hrs/mins/secs AND shifts progressRatio/progressPct accordingly).
  * @param {number|Date} [nowMs=Date.now()]
+ * @param {number} [bonusTimeMs=0]
  */
-export function computeCountdown(nowMs = Date.now()) {
+export function computeCountdown(nowMs = Date.now(), bonusTimeMs = 0) {
   const ms =
     nowMs instanceof Date
       ? nowMs.getTime()
@@ -62,21 +71,24 @@ export function computeCountdown(nowMs = Date.now()) {
         ? nowMs
         : Date.now();
 
+  const bonus = Number.isFinite(bonusTimeMs) ? Math.max(0, bonusTimeMs) : 0;
+
   const now = new Date(ms);
   const year = now.getFullYear();
   const month = now.getMonth();
   const day = now.getDate();
 
   const startOfDayMs = new Date(year, month, day, 0, 0, 0, 0).getTime();
-  const targetMs = new Date(year, month, day, 23, 59, 0, 0).getTime();
+  const baseTargetMs = new Date(year, month, day, 23, 59, 0, 0).getTime();
+  const effectiveTargetMs = baseTargetMs + bonus;
 
-  const totalSpanMs = Math.max(1, targetMs - startOfDayMs);
-  const rawRemainingMs = targetMs - ms;
+  const totalDayMs = Math.max(1, effectiveTargetMs - startOfDayMs);
+  const rawRemainingMs = effectiveTargetMs - ms;
   const isReached = rawRemainingMs <= 0;
   const remainingMs = Math.max(0, rawRemainingMs);
-  const elapsedMs = clamp(ms - startOfDayMs, 0, totalSpanMs);
+  const elapsedMs = clamp(ms - startOfDayMs, 0, totalDayMs);
 
-  const progressRatio = clamp(elapsedMs / totalSpanMs, 0, 1);
+  const progressRatio = clamp((ms - startOfDayMs) / totalDayMs, 0, 1);
   const progressPct = progressRatio * 100;
 
   const totalSec = isReached ? 0 : Math.ceil(remainingMs / 1000);
@@ -113,6 +125,7 @@ export function computeCountdown(nowMs = Date.now()) {
     sStr,
     remainingMs,
     elapsedMs,
+    bonusTimeMs: bonus,
     progressRatio,
     progressPct,
     isFinalHour,
@@ -124,28 +137,62 @@ export function computeCountdown(nowMs = Date.now()) {
 }
 
 /**
- * Rolls what apple drops from the tree.
- * ALWAYS returns a whole apple (`isSplit: false` ALWAYS off the tree!).
- * Low probability (GIANT_APPLE_CHANCE = 0.08, or guaranteed when forceGiant) spawns a Giant Apple.
- * Regular variants are weighted: ~62% ruby, ~22% silver, ~16% jade.
+ * Rolls what drops from the Christmas Apple Tree.
+ * ALWAYS returns `isSplit: false` (whole items only off the tree!).
+ * Priority:
+ *  - forceGift  -> 3D Christmas Gift Box (`{ isGift: true, isGiant: false, isSplit: false, variant: 'gift' }`)
+ *  - forceGiant -> Giant Apple (`{ isGift: false, isGiant: true, isSplit: false, variant: 'giant' }`)
+ *  - Otherwise:
+ *      r < GIANT_APPLE_CHANCE (0.08)                         -> Giant Apple
+ *      r < GIANT_APPLE_CHANCE + GIFT_DROP_CHANCE (0.24)      -> 3D Christmas Gift Box
+ *      else                                                  -> Regular crystal apple (62% ruby, 22% silver, 16% jade)
  */
-export function rollTreeDrop({ forceGiant = false, rng = Math.random } = {}) {
-  const sample = typeof rng === 'function' ? rng() : Math.random();
-  const r = clamp(Number.isFinite(sample) ? sample : 0.5, 0, 0.999999999);
-
-  if (forceGiant || r < GIANT_APPLE_CHANCE) {
+export function rollTreeDrop({
+  forceGiant = false,
+  forceGift = false,
+  rng = Math.random,
+} = {}) {
+  if (forceGift) {
     return {
+      isGift: true,
+      isGiant: false,
       isSplit: false,
+      variant: 'gift',
+    };
+  }
+
+  if (forceGiant) {
+    return {
+      isGift: false,
       isGiant: true,
+      isSplit: false,
       variant: 'giant',
     };
   }
 
-  const normalized = clamp(
-    (r - GIANT_APPLE_CHANCE) / (1 - GIANT_APPLE_CHANCE),
-    0,
-    1
-  );
+  const sample = typeof rng === 'function' ? rng() : Math.random();
+  const r = clamp(Number.isFinite(sample) ? sample : 0.5, 0, 0.999999999);
+
+  if (r < GIANT_APPLE_CHANCE) {
+    return {
+      isGift: false,
+      isGiant: true,
+      isSplit: false,
+      variant: 'giant',
+    };
+  }
+
+  const giftCutoff = GIANT_APPLE_CHANCE + GIFT_DROP_CHANCE;
+  if (r < giftCutoff) {
+    return {
+      isGift: true,
+      isGiant: false,
+      isSplit: false,
+      variant: 'gift',
+    };
+  }
+
+  const normalized = clamp((r - giftCutoff) / (1 - giftCutoff), 0, 1);
 
   let variant;
   if (normalized < 0.62) {
@@ -157,8 +204,9 @@ export function rollTreeDrop({ forceGiant = false, rng = Math.random } = {}) {
   }
 
   return {
-    isSplit: false,
+    isGift: false,
     isGiant: false,
+    isSplit: false,
     variant,
   };
 }

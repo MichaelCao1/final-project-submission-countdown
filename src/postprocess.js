@@ -1,12 +1,15 @@
-// src/postprocess.js — 5-Pass Cupertino Optical Glass WebGL2 HDR Pipeline
+// src/postprocess.js — 5-Pass Cupertino Obsidian Optical Glass WebGL2 HDR Pipeline
 // Pass 1: Scene (RGBA16F + probed 4x MSAA + DepthTexture)
 // Pass 2: SSAO (half-res 12-tap golden-angle spiral + H/V depth-aware bilateral blur)
 // Pass 3: Bloom (4-level progressive downsample w/ Karis average + additive tent upsample)
-// Pass 4: Grade (SSAO + Bloom -> AgX/High-Key Filmic + Split Toning + Bullet-Time + Impact Flash)
+// Pass 4: Grade (Obsidian Dark AgX Filmic + SSAO + Bloom + Split Toning + Bullet-Time + Impact Flash)
 // Pass 5: FXAA (luma FXAA + subtle micro-unsharp + 1/255 triangular dither)
-// Zero per-frame allocations; zero WebGL2 shader warnings.
+// Locked to Obsidian Dark; zero per-frame allocations; zero WebGL2/D3D11 shader warnings.
 
 import * as THREE from 'three';
+
+const BASE_BLOOM_THRESHOLD = 1.02;
+const BASE_BLOOM_INTENSITY = 0.36;
 
 const FULLSCREEN_VERT = /* glsl */ `
 precision highp float;
@@ -20,7 +23,7 @@ void main() {
 }
 `;
 
-// Pass 2a: Half-res 12-tap golden-angle spiral SSAO from linear depth + dFdx/dFdy view normals
+// Pass 2a: Half-res 12-tap golden-angle spiral SSAO from linear depth + hoisted dFdx/dFdy view normals
 const SSAO_FRAG = /* glsl */ `
 precision highp float;
 precision highp sampler2D;
@@ -181,7 +184,7 @@ float karisWeight(vec3 c) {
 }
 
 vec3 sampleSrc(vec2 uv) {
-  vec3 c = texture(tInput, clamp(uv, vec2(0.0005), vec2(0.9995))).rgb;
+  vec3 c = textureLod(tInput, clamp(uv, vec2(0.0005), vec2(0.9995)), 0.0).rgb;
   return uUseKaris > 0.5 ? prefilter(c) : max(c, vec3(0.0));
 }
 
@@ -244,22 +247,22 @@ void main() {
   vec2 d = uTexelSize * 1.15;
 
   vec3 sum =
-    texture(tLower, vUv + vec2(-d.x,  d.y)).rgb * 1.0 +
-    texture(tLower, vUv + vec2( 0.0,  d.y)).rgb * 2.0 +
-    texture(tLower, vUv + vec2( d.x,  d.y)).rgb * 1.0 +
-    texture(tLower, vUv + vec2(-d.x,  0.0)).rgb * 2.0 +
-    texture(tLower, vUv).rgb * 4.0 +
-    texture(tLower, vUv + vec2( d.x,  0.0)).rgb * 2.0 +
-    texture(tLower, vUv + vec2(-d.x, -d.y)).rgb * 1.0 +
-    texture(tLower, vUv + vec2( 0.0, -d.y)).rgb * 2.0 +
-    texture(tLower, vUv + vec2( d.x, -d.y)).rgb * 1.0;
+    textureLod(tLower, vUv + vec2(-d.x,  d.y), 0.0).rgb * 1.0 +
+    textureLod(tLower, vUv + vec2( 0.0,  d.y), 0.0).rgb * 2.0 +
+    textureLod(tLower, vUv + vec2( d.x,  d.y), 0.0).rgb * 1.0 +
+    textureLod(tLower, vUv + vec2(-d.x,  0.0), 0.0).rgb * 2.0 +
+    textureLod(tLower, vUv, 0.0).rgb * 4.0 +
+    textureLod(tLower, vUv + vec2( d.x,  0.0), 0.0).rgb * 2.0 +
+    textureLod(tLower, vUv + vec2(-d.x, -d.y), 0.0).rgb * 1.0 +
+    textureLod(tLower, vUv + vec2( 0.0, -d.y), 0.0).rgb * 2.0 +
+    textureLod(tLower, vUv + vec2( d.x, -d.y), 0.0).rgb * 1.0;
 
-  vec3 higher = texture(tHigher, vUv).rgb;
+  vec3 higher = textureLod(tHigher, vUv, 0.0).rgb;
   fragColor = vec4(higher + (sum / 16.0) * uWeight, 1.0);
 }
 `;
 
-// Pass 4: Cupertino Studio Grade — SSAO + Bloom + AgX/High-Key Filmic + Split Toning + Bullet Time + Impact Flash
+// Pass 4: Obsidian Dark Cupertino Studio Grade — SSAO + Karis Bloom + AgX Filmic + Bullet Time + Impact Flash
 const GRADE_FRAG = /* glsl */ `
 precision highp float;
 precision highp sampler2D;
@@ -272,7 +275,6 @@ uniform sampler2D tDepth;
 uniform sampler2D tSsao;
 uniform sampler2D tBloom;
 
-uniform float uLightMode;
 uniform float uSsaoStrength;
 uniform vec3 uSsaoTint;
 uniform float uBloomIntensity;
@@ -313,22 +315,6 @@ vec3 agxToneMap(vec3 col) {
   return pow(max(v, vec3(1e-6)), vec3(2.2)) * step(vec3(1e-5), v);
 }
 
-vec3 acesCurve(vec3 x) {
-  x = max(x, vec3(0.0));
-  return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0);
-}
-
-vec3 lightHighKeyToneMap(vec3 hdr) {
-  // Sculpted high-key ACES blended with AgX chromaticity roll-off + 1.10 jewel saturation
-  // Avoids milky white wash on ruby/jade/sapphire glass while pure #f5f5f7 stays locked on isBg
-  vec3 wpNorm = acesCurve(hdr * 0.96) / acesCurve(vec3(3.0));
-  vec3 agx = agxToneMap(hdr * 1.04);
-  float hiMask = smoothstep(0.75, 2.4, max(hdr.r, max(hdr.g, hdr.b)));
-  vec3 tone = clamp(mix(wpNorm, agx, 0.22 + hiMask * 0.16), 0.0, 1.0);
-  float fgLum = dot(tone, vec3(0.2126, 0.7152, 0.0722));
-  return clamp(mix(vec3(fgLum), tone, 1.10), 0.0, 1.0);
-}
-
 vec3 linearToSRGB(vec3 c) {
   c = clamp(c, 0.0, 1.0);
   vec3 lo = c * 12.92;
@@ -338,8 +324,7 @@ vec3 linearToSRGB(vec3 c) {
 
 void main() {
   float rawDepth = textureLod(tDepth, vUv, 0.0).r;
-  float isBg = step(0.9999, rawDepth);
-  float isFg = 1.0 - isBg;
+  float isFg = 1.0 - step(0.9999, rawDepth);
 
   vec2 centered = vUv - 0.5;
   float radDist = length(centered * vec2(1.18, 1.0));
@@ -356,62 +341,53 @@ void main() {
     }
   }
 
-  // Apply cool graphite-sapphire SSAO strictly to foreground 3D geometry
+  // Apply cool nocturnal graphite-sapphire SSAO strictly to foreground 3D geometry
   float aoSample = textureLod(tSsao, vUv, 0.0).r;
   float ao = mix(1.0, aoSample, isFg * uSsaoStrength);
   vec3 aoFactor = mix(uSsaoTint, vec3(1.0), ao);
   vec3 hdr = sceneCol * aoFactor;
 
+  // Add Karis-filtered HDR Bloom before AgX roll-off so stars, fairy lights & fireworks gleam cleanly
   vec3 bloom = textureLod(tBloom, vUv, 0.0).rgb * uBloomIntensity;
   hdr += bloom;
 
-  vec3 mapped;
-  if (uLightMode > 0.5) {
-    vec3 fgMapped = lightHighKeyToneMap(hdr);
-    // Preserve exact Apple Gallery Alabaster (#f5f5f7 -> linear 0.9131, 0.9131, 0.9301) on backdrop
-    vec3 pureAlabaster = vec3(0.9131, 0.9131, 0.9301) + bloom * 0.42;
-    mapped = mix(fgMapped, clamp(pureAlabaster, 0.0, 1.0), isBg);
-  } else {
-    // Obsidian Studio: rich AgX filmic tone map, pure #000000 stays strictly 0.0 (zero fog lift)
-    mapped = agxToneMap(hdr * 1.15);
-    // Subtle Cupertino studio punch on midtones & speculars without lifting black
-    float lum = dot(mapped, vec3(0.2126, 0.7152, 0.0722));
-    float nonBlack = smoothstep(0.0015, 0.025, lum);
-    float shadowMask = (1.0 - smoothstep(0.04, 0.34, lum)) * nonBlack;
-    float highMask = smoothstep(0.42, 0.95, lum);
-    vec3 splitTint = mix(vec3(1.0), vec3(0.95, 0.985, 1.045), shadowMask * 0.65);
-    splitTint = mix(splitTint, vec3(1.025, 1.01, 0.99), highMask * 0.45);
-    mapped *= splitTint;
-    // Slight chroma refinement in dark obsidian mode
-    vec3 lumaVec = vec3(lum);
-    mapped = clamp(mix(lumaVec, mapped, 1.06), 0.0, 1.0);
-  }
+  // Obsidian Studio: rich AgX filmic tone map, pure #000000 stays strictly 0.0 (zero fog lift)
+  vec3 mapped = agxToneMap(hdr * 1.15);
+
+  // Subtle Cupertino nocturnal split-toning preserving pine-emerald grass & warm holiday gold
+  float lum = dot(mapped, vec3(0.2126, 0.7152, 0.0722));
+  float nonBlack = smoothstep(0.0015, 0.025, lum);
+  float shadowMask = (1.0 - smoothstep(0.04, 0.34, lum)) * nonBlack;
+  float highMask = smoothstep(0.42, 0.95, lum);
+  vec3 splitTint = mix(vec3(1.0), vec3(0.945, 0.99, 1.045), shadowMask * 0.65);
+  splitTint = mix(splitTint, vec3(1.03, 1.012, 0.988), highMask * 0.48);
+  mapped *= splitTint;
+
+  // Clean jewel-like chroma refinement on Obsidian Dark (protects progress tube & firework contrast)
+  vec3 lumaVec = vec3(lum);
+  mapped = clamp(mix(lumaVec, mapped, 1.07), 0.0, 1.0);
 
   // Bullet-Time cinematic slow-mo grading (golden-cool contrast + dramatic vignette)
   if (uBulletTime > 0.001) {
     float bt = uBulletTime;
-    float lum = dot(mapped, vec3(0.2126, 0.7152, 0.0722));
-    float nonBlack = smoothstep(0.002, 0.03, lum);
-    // Subtle S-curve contrast boost
+    float btLum = dot(mapped, vec3(0.2126, 0.7152, 0.0722));
+    float btNonBlack = smoothstep(0.002, 0.03, btLum);
     vec3 contrasted = smoothstep(0.0, 1.0, mapped);
-    mapped = mix(mapped, contrasted, bt * (uLightMode > 0.5 ? 0.11 : 0.15));
-    // Cool sapphire shadows / warm champagne-gold highlights
+    mapped = mix(mapped, contrasted, bt * 0.15);
     vec3 btSplit = mix(
       vec3(0.89, 0.95, 1.07),
       vec3(1.08, 1.02, 0.91),
-      smoothstep(0.18, 0.78, lum)
+      smoothstep(0.18, 0.78, btLum)
     );
-    mapped *= mix(vec3(1.0), btSplit, bt * 0.38 * mix(nonBlack, 1.0, uLightMode));
+    mapped *= mix(vec3(1.0), btSplit, bt * 0.38 * btNonBlack);
   }
 
-  // Studio + Bullet-Time vignette (gentle on Gallery Light so whites remain bright)
-  float baseVig = uLightMode > 0.5 ? 0.028 : 0.14;
-  float btVig = uBulletTime * (uLightMode > 0.5 ? 0.25 : 0.44);
-  float vigAmount = clamp(baseVig + btVig, 0.0, 0.65);
+  // Obsidian studio + Bullet-Time vignette
+  float vigAmount = clamp(0.14 + uBulletTime * 0.44, 0.0, 0.65);
   float vigFactor = 1.0 - vigAmount * smoothstep(0.25, 1.05, radDist * radDist * 1.45);
   mapped *= vigFactor;
 
-  // Milestone 10x Impact Flash gleam (crisp radial gold-pearl pulse, never flat whitewash)
+  // Milestone 10x / Firework Burst Impact Flash gleam (crisp radial gold-pearl pulse, never whitewash)
   if (uImpactFlash > 0.001) {
     float fl = uImpactFlash;
     float centerGlow = 1.0 - smoothstep(0.0, 0.82, radDist);
@@ -437,7 +413,6 @@ out vec4 fragColor;
 uniform sampler2D tInput;
 uniform vec2 uTexelSize;
 uniform float uSharpness;
-uniform float uLightMode;
 
 float ign(vec2 p) {
   return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715))));
@@ -549,16 +524,16 @@ void main() {
     color = textureLod(tInput, finalUv, 0.0).rgb;
   }
 
-  // Subtle micro-unsharp restoring optical glass edge crispness without ringing
+  // Subtle micro-unsharp restoring optical glass & 3D digit edge crispness without ringing
   vec3 blur4 = 0.25 * (cN.rgb + cS.rgb + cE.rgb + cW.rgb);
   vec3 detail = clamp((color - blur4) * uSharpness, -0.042, 0.042);
   color = clamp(color + detail, 0.0, 1.0);
 
-  // 1/255 triangular PDF dither (zero speckle on pure black obsidian backdrop)
+  // 1/255 triangular PDF dither (zero speckle on pure black #000000 obsidian backdrop)
   float n1 = ign(gl_FragCoord.xy);
   float n2 = ign(gl_FragCoord.xy + vec2(17.0, 31.0));
   float triNoise = (n1 - n2) / 255.0;
-  float ditherMask = mix(smoothstep(0.002, 0.015, lumaM), 1.0, uLightMode);
+  float ditherMask = smoothstep(0.002, 0.015, lumaM);
   color = clamp(color + triNoise * ditherMask, 0.0, 1.0);
 
   fragColor = vec4(color, 1.0);
@@ -693,8 +668,7 @@ export function createPostProcess(renderer, perf) {
   });
 
   // --- Materials (all uniforms pre-allocated, zero per-frame allocations) ---
-  const darkSsaoTint = new THREE.Vector3(0.42, 0.5, 0.66);
-  const lightSsaoTint = new THREE.Vector3(0.74, 0.79, 0.87);
+  const obsidianSsaoTint = new THREE.Vector3(0.4, 0.5, 0.64);
 
   const ssaoMat = createFullscreenMaterial(SSAO_FRAG, {
     tDepth: { value: sceneRT.depthTexture },
@@ -717,17 +691,17 @@ export function createPostProcess(renderer, perf) {
   const bloomDownMat = createFullscreenMaterial(BLOOM_DOWN_FRAG, {
     tInput: { value: sceneRT.texture },
     uTexelSize: { value: new THREE.Vector2(1 / fullW, 1 / fullH) },
-    uThreshold: { value: 1.05 },
-    uKnee: { value: 0.45 },
+    uThreshold: { value: BASE_BLOOM_THRESHOLD },
+    uKnee: { value: 0.46 },
     uUseKaris: { value: 1.0 },
-    uMaxLuma: { value: 12.0 },
+    uMaxLuma: { value: 14.0 },
   });
 
   const bloomUpMat = createFullscreenMaterial(BLOOM_UP_FRAG, {
     tHigher: { value: bloomMips[2].texture },
     tLower: { value: bloomMips[3].texture },
     uTexelSize: { value: new THREE.Vector2(1 / bloomMips[3].width, 1 / bloomMips[3].height) },
-    uWeight: { value: 0.85 },
+    uWeight: { value: 0.88 },
   });
 
   const gradeMat = createFullscreenMaterial(GRADE_FRAG, {
@@ -735,10 +709,9 @@ export function createPostProcess(renderer, perf) {
     tDepth: { value: sceneRT.depthTexture },
     tSsao: { value: ssaoBlurOutRT.texture },
     tBloom: { value: bloomUpMips[0].texture },
-    uLightMode: { value: 0.0 },
     uSsaoStrength: { value: 0.48 },
-    uSsaoTint: { value: darkSsaoTint.clone() },
-    uBloomIntensity: { value: 0.34 },
+    uSsaoTint: { value: obsidianSsaoTint.clone() },
+    uBloomIntensity: { value: BASE_BLOOM_INTENSITY },
     uBulletTime: { value: 0.0 },
     uImpactFlash: { value: 0.0 },
   });
@@ -747,13 +720,12 @@ export function createPostProcess(renderer, perf) {
     tInput: { value: gradeRT.texture },
     uTexelSize: { value: new THREE.Vector2(1 / fullW, 1 / fullH) },
     uSharpness: { value: 0.17 },
-    uLightMode: { value: 0.0 },
   });
 
-  // Theme & cinematic grading state
-  let isLightTheme = false;
+  // Cinematic grading state (Obsidian Dark HDR only)
   let bulletTimeFactor = 0.0;
   let impactFlashIntensity = 0.0;
+  let fireworkBloomBoost = 0.0;
 
   const flagsObj = {
     webgl2: isWebGL2,
@@ -770,18 +742,16 @@ export function createPostProcess(renderer, perf) {
   function syncGradingParams() {
     const bt = bulletTimeFactor;
     const fl = impactFlashIntensity;
+    const fw = fireworkBloomBoost;
 
-    const baseThreshold = isLightTheme ? 1.25 : 1.05;
-    const baseBloom = isLightTheme ? 0.2 : 0.34;
-
-    bloomDownMat.uniforms.uThreshold.value = Math.max(0.65, baseThreshold - bt * 0.14);
-    gradeMat.uniforms.uBloomIntensity.value = baseBloom + bt * 0.16 + fl * 0.18;
-    gradeMat.uniforms.uLightMode.value = isLightTheme ? 1.0 : 0.0;
-    gradeMat.uniforms.uSsaoStrength.value = isLightTheme ? 0.25 : 0.48;
-    gradeMat.uniforms.uSsaoTint.value.copy(isLightTheme ? lightSsaoTint : darkSsaoTint);
+    bloomDownMat.uniforms.uThreshold.value = Math.max(
+      0.68,
+      BASE_BLOOM_THRESHOLD - bt * 0.14 - fw * 0.12
+    );
+    gradeMat.uniforms.uBloomIntensity.value =
+      BASE_BLOOM_INTENSITY + bt * 0.16 + fl * 0.18 + fw * 0.2;
     gradeMat.uniforms.uBulletTime.value = bt;
     gradeMat.uniforms.uImpactFlash.value = fl;
-    fxaaMat.uniforms.uLightMode.value = isLightTheme ? 1.0 : 0.0;
   }
 
   function resize(w, h, scale = currentScale) {
@@ -820,10 +790,8 @@ export function createPostProcess(renderer, perf) {
     flagsObj.scale = currentScale;
   }
 
-  function setTheme(themeName) {
-    isLightTheme = themeName === 'light';
-    syncGradingParams();
-  }
+  // Harmless no-op for backward compatibility (pipeline is locked to Obsidian Dark HDR)
+  function setTheme() {}
 
   function setBulletTime(factor = 0, flashIntensity = 0) {
     bulletTimeFactor = THREE.MathUtils.clamp(Number.isFinite(factor) ? factor : 0, 0, 1);
@@ -832,6 +800,12 @@ export function createPostProcess(renderer, perf) {
       0,
       1
     );
+    syncGradingParams();
+  }
+
+  // Optional smooth bloom lift during low-air firework blossoms (0..1)
+  function setFireworkBloom(intensity = 0) {
+    fireworkBloomBoost = THREE.MathUtils.clamp(Number.isFinite(intensity) ? intensity : 0, 0, 1);
     syncGradingParams();
   }
 
@@ -912,7 +886,7 @@ export function createPostProcess(renderer, perf) {
     renderFullscreen(bloomUpMat, bloomUpMips[0]);
     if (perf) perf.endPass('Bloom');
 
-    // --- Pass 4: Cupertino Studio Grade ---
+    // --- Pass 4: Obsidian Dark Cupertino Studio Grade ---
     if (perf) perf.beginPass('Grade');
     renderFullscreen(gradeMat, gradeRT);
     if (perf) perf.endPass('Grade');
@@ -954,6 +928,7 @@ export function createPostProcess(renderer, perf) {
     resize,
     setTheme,
     setBulletTime,
+    setFireworkBloom,
     render,
     getFlags,
     dispose,

@@ -2,6 +2,11 @@ import * as THREE from 'three';
 import {
   MAX_APPLES,
   MAX_HALVES,
+  MAX_GIFTS,
+  GIFT_DROP_CHANCE,
+  GIFT_POP_CHANCE,
+  GIFT_BONUS_MS,
+  GIFT_SCAM_DELAY_MS,
   TAP_SPLIT_CHANCE,
   BULLET_TIME_DURATION,
   BULLET_TIME_SCALE,
@@ -17,14 +22,15 @@ import {
 } from './countdown_math.js';
 
 /**
- * 3D Cupertino Liquid Glass Apple Physics, Direct Manipulation &
- * Fruit Ninja Giant Apple Bullet-Time Frenzy Engine.
+ * 3D Cupertino Obsidian Dark Liquid Glass Apple Physics, Direct Manipulation,
+ * Fruit Ninja Giant Apple Bullet-Time Frenzy & 3D Christmas Gift Box FX Engine
+ * (3D Gift Box -> 36 Confetti Streamers -> Low-Air 54-Particle Firework -> +1:00 & 10s Scam Prank).
  *
  * IRON RULES:
- * - ZERO per-frame allocations inside `update()` or event handlers.
- * - Smooth sculpted vertex normals everywhere (no faceted shading).
- * - Full Desktop Mouse + Mobile Multi-Touch parity (click/tap, long-press charge,
- *   1:1 drag & velocity-handoff flick, 2-finger pinch + wheel zoom, bounded orbit).
+ * - Obsidian Dark ONLY (`setTheme()` kept as safe no-op).
+ * - ZERO per-frame `new THREE.*` allocations inside `update()` or event handlers.
+ * - Smooth sculpted vertex normals everywhere (zero flatShading).
+ * - Preserves MAX_APPLES = 24, MAX_HALVES = 10, MAX_GIFTS = 6, tree clicks never pre-split apples.
  */
 
 const GRAVITY = -13.5;
@@ -35,19 +41,35 @@ const HALF_RADIUS = 0.175;
 const HALF_VISUAL_SCALE = 0.23;
 const WEDGE_RADIUS = 0.245;
 const WEDGE_VISUAL_SCALE = 0.35;
+const GIFT_RADIUS = 0.245;
+const GIFT_VISUAL_SCALE = 1.02;
+const GIFT_CONTACT_HALF_HEIGHT = 0.228 * GIFT_VISUAL_SCALE; // Matches baked giftRibbonGeo bottom (-0.228)
 
 const WHOLE_POOL_SIZE = 36; // MAX_APPLES (24) + retiring headroom
 const SLICE_POOL_SIZE = 24; // MAX_HALVES (10) + retiring headroom
+const GIFT_POOL_SIZE = 10; // MAX_GIFTS (6) + retiring headroom
+const POPPED_LID_POOL_SIZE = 6;
 const GIANT_HALO_POOL_SIZE = 4;
-const SPARK_POOL_SIZE = 140;
+const SPARK_POOL_SIZE = 200; // Expanded headroom for firework rocket trails + gift sparkles + apple FX
 const SLASH_POOL_SIZE = 12;
-const SHOCKWAVE_POOL_SIZE = 8;
+const SHOCKWAVE_POOL_SIZE = 12;
 const TRAIL_MAX_POINTS = 24;
+
+const CONFETTI_PER_POP = 36;
+const CONFETTI_POOL_SIZE = 144; // 4 simultaneous 36-ribbon bursts (1 InstancedMesh Draw Call)
+const FIREWORK_ROCKET_POOL_SIZE = 6;
+const FIREWORK_PARTICLES_PER_BURST = 54;
+const FIREWORK_PARTICLE_POOL_SIZE = 270; // 5 simultaneous 54-particle blossoms (1 Points Draw Call)
+const FIREWORK_FLASH_POOL_SIZE = 6;
+const SCAM_TIMER_POOL_SIZE = 16;
 
 const LONG_PRESS_MS = 380;
 const TAP_MAX_MS = 260;
 const TAP_MAX_PX = 6;
+const GIFT_TAP_MAX_MS = 320;
+const GIFT_TAP_MAX_PX = 12;
 const SWIPE_REARM_MS = 45;
+const GIFT_SLICE_COOLDOWN_MS = 280;
 const GIANT_POST_LAND_SLICE_WINDOW = 1.5;
 
 const FLOOR_Y = BAR_CONFIG.treeBaseY - 0.02;
@@ -55,11 +77,15 @@ const Z_LIMIT = 0.14;
 const STAGE_MIN_X = -5.1;
 const STAGE_MAX_X = 4.9;
 
+const SCAM_MESSAGE = "That's a scam. 加油继续干吧！";
+const GOLDEN_ANGLE = Math.PI * (3 - Math.sqrt(5));
+
 const VARIANT_CAUSTIC_HEX = Object.freeze({
   ruby: 0xff375f,
   silver: 0x8cd2ff,
   jade: 0x30d158,
   giant: 0xffc83d,
+  gift: 0xffd60a,
 });
 
 const VARIANT_WAVE_HEX = Object.freeze({
@@ -67,7 +93,25 @@ const VARIANT_WAVE_HEX = Object.freeze({
   silver: '#a8dcff',
   jade: '#44e574',
   giant: '#ffd60a',
+  gift: '#ffd60a',
 });
+
+// Festive Apple Studio confetti & firework palettes
+const CONFETTI_PALETTE_HEX = Object.freeze([
+  0xffd60a, // Apple Gold
+  0xff375f, // Crimson
+  0x5ac8fa, // Electric Cyan
+  0x30d158, // Emerald
+  0xbf5af2, // Prism Violet
+  0xffffff, // Pearl White
+]);
+
+const FIREWORK_THEMES = Object.freeze([
+  Object.freeze([0xffd60a, 0xff375f, 0x5ac8fa, 0xfff8dc]),
+  Object.freeze([0x5ac8fa, 0xbf5af2, 0xffd60a, 0xffffff]),
+  Object.freeze([0x30d158, 0xffd60a, 0xff375f, 0xfff4d0]),
+  Object.freeze([0xff375f, 0xbf5af2, 0x5ac8fa, 0xffd60a]),
+]);
 
 function clamp(v, lo, hi) {
   return v < lo ? lo : v > hi ? hi : v;
@@ -106,10 +150,10 @@ function createSoftHaloTexture(size = 128) {
   const ctx = canvas.getContext('2d');
   const c = size * 0.5;
 
-  const grad = ctx.createRadialGradient(c, c, c * 0.1, c, c, c);
-  grad.addColorStop(0.0, 'rgba(255, 255, 255, 0.85)');
-  grad.addColorStop(0.35, 'rgba(255, 232, 160, 0.42)');
-  grad.addColorStop(0.72, 'rgba(255, 190, 64, 0.12)');
+  const grad = ctx.createRadialGradient(c, c, c * 0.06, c, c, c);
+  grad.addColorStop(0.0, 'rgba(255, 255, 255, 0.95)');
+  grad.addColorStop(0.32, 'rgba(255, 234, 168, 0.52)');
+  grad.addColorStop(0.68, 'rgba(255, 190, 64, 0.16)');
   grad.addColorStop(1.0, 'rgba(255, 180, 40, 0.0)');
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, size, size);
@@ -168,8 +212,60 @@ function buildSlashArcGeometry(segs = 20) {
   return geo;
 }
 
+/**
+ * Builds a sleek smoothly-waved 3D satin confetti streamer ribbon geometry
+ * centered at origin (~0.185 long x 0.048 wide) so tumbling catches rich studio speculars.
+ */
+function buildConfettiRibbonGeometry(segs = 6) {
+  const length = 0.185;
+  const halfW = 0.025;
+  const positions = new Float32Array((segs + 1) * 2 * 3);
+  const uvs = new Float32Array((segs + 1) * 2 * 2);
+  const indices = [];
+
+  for (let i = 0; i <= segs; i++) {
+    const u = i / segs; // 0..1
+    const x = (u - 0.5) * length;
+    const waveZ = Math.sin(u * Math.PI * 1.65) * 0.019;
+    const twist = (u - 0.5) * 0.52;
+    const ct = Math.cos(twist);
+    const st = Math.sin(twist);
+
+    const vi = i * 2;
+    // Top edge
+    positions[vi * 3] = x;
+    positions[vi * 3 + 1] = halfW * ct;
+    positions[vi * 3 + 2] = waveZ + halfW * st;
+    uvs[vi * 2] = u;
+    uvs[vi * 2 + 1] = 1;
+
+    // Bottom edge
+    positions[(vi + 1) * 3] = x;
+    positions[(vi + 1) * 3 + 1] = -halfW * ct;
+    positions[(vi + 1) * 3 + 2] = waveZ - halfW * st;
+    uvs[(vi + 1) * 2] = u;
+    uvs[(vi + 1) * 2 + 1] = 0;
+
+    if (i < segs) {
+      const a = vi;
+      const b = vi + 1;
+      const c = vi + 2;
+      const d = vi + 3;
+      indices.push(a, b, c, b, d, c);
+    }
+  }
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  geo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+  geo.computeBoundingSphere();
+  return geo;
+}
+
 /* ============================================================================
-   CUSTOM SHADERS (3D Luminous Blade Ribbon & Pooled Crystal Sparks)
+   CUSTOM SHADERS (3D Luminous Blade Ribbon, Pooled Sparks & HDR Firework Blossom)
 ============================================================================ */
 
 const BLADE_VERT = /* glsl */ `
@@ -231,7 +327,45 @@ const SPARK_FRAG = /* glsl */ `
     vec4 tex = texture2D(uMap, gl_PointCoord);
     float alpha = tex.a * vAlpha * uOpacityScale;
     if (alpha < 0.01) discard;
-    gl_FragColor = vec4(tex.rgb * vColor * 1.35, alpha);
+    gl_FragColor = vec4(tex.rgb * vColor * 1.38, alpha);
+  }
+`;
+
+const FIREWORK_VERT = /* glsl */ `
+  attribute float aAlpha;
+  attribute float aSize;
+  attribute vec3 aColor;
+  attribute float aTwinkle;
+  uniform float uPixelRatio;
+  uniform float uTime;
+  varying float vAlpha;
+  varying vec3 vColor;
+  varying float vTwinkle;
+
+  void main() {
+    vAlpha = aAlpha;
+    vColor = aColor;
+    vTwinkle = 0.68 + 0.32 * sin(uTime * 28.0 + aTwinkle);
+    vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
+    float dist = max(1.0, -mvPos.z);
+    gl_PointSize = clamp((aSize * uPixelRatio * 430.0) / dist, 2.0, 68.0);
+    gl_Position = projectionMatrix * mvPos;
+  }
+`;
+
+const FIREWORK_FRAG = /* glsl */ `
+  uniform sampler2D uMap;
+  varying float vAlpha;
+  varying vec3 vColor;
+  varying float vTwinkle;
+
+  void main() {
+    vec4 tex = texture2D(uMap, gl_PointCoord);
+    float alpha = tex.a * vAlpha;
+    if (alpha < 0.01) discard;
+    float hotCore = smoothstep(0.32, 0.94, tex.a);
+    vec3 hdrCol = mix(vColor, vec3(1.0, 0.98, 0.92), hotCore * 0.44) * (1.72 + 0.82 * vTwinkle);
+    gl_FragColor = vec4(tex.rgb * hdrCol, alpha);
   }
 `;
 
@@ -261,11 +395,18 @@ export function createApplePhysics({
   const cbComboChange = typeof callbacks.onComboChange === 'function' ? callbacks.onComboChange : null;
   const cbBulletTimeChange =
     typeof callbacks.onBulletTimeChange === 'function' ? callbacks.onBulletTimeChange : null;
+  const cbFireworkBloom =
+    typeof callbacks.onFireworkBloom === 'function' ? callbacks.onFireworkBloom : null;
+  const cbTimeBonus = typeof callbacks.onTimeBonus === 'function' ? callbacks.onTimeBonus : null;
+  const cbTimeScam = typeof callbacks.onTimeScam === 'function' ? callbacks.onTimeScam : null;
   const cbSfx = typeof callbacks.onSfx === 'function' ? callbacks.onSfx : null;
 
   const emitSfx = (event, data) => {
     if (cbSfx) cbSfx(event, data);
   };
+
+  const initialPixelRatio =
+    typeof window !== 'undefined' ? Math.min(2.0, window.devicePixelRatio || 1.0) : 1.0;
 
   /* --------------------------------------------------------------------------
      PRE-ALLOCATED SCRATCH OBJECTS (STRICTLY ZERO PER-FRAME ALLOCATIONS!)
@@ -275,25 +416,34 @@ export function createApplePhysics({
   const _bladePlane = new THREE.Plane(new THREE.Vector3(0, 0, 1), -0.4);
   const _dragPlane = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0);
   const _giantPlane = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0);
+  const _giftPlane = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0);
   const _planeNormal = new THREE.Vector3(0, 0, 1);
   const _tmpVecA = new THREE.Vector3();
   const _tmpVecB = new THREE.Vector3();
   const _tmpVecC = new THREE.Vector3();
+  const _tmpVecD = new THREE.Vector3();
   const _tmpProj = new THREE.Vector3();
   const _camTarget = new THREE.Vector3();
   const _camOffset = new THREE.Vector3();
   const _tmpColor = new THREE.Color();
   const _giantBaseEmissive = new THREE.Color(0x8f2208);
   const _giantPulseEmissive = new THREE.Color(0xffd60a);
-  const _giantLightEmissive = new THREE.Color(0x5a1806);
   const _fallbackBasePos = new THREE.Vector3(0, 0.55, 11.4);
   const _fallbackBaseTarget = new THREE.Vector3(0.2, 0.18, 0);
+
+  // Pre-allocated scratch transforms for InstancedMesh Confetti Streamers
+  const _confettiPos = new THREE.Vector3();
+  const _confettiEuler = new THREE.Euler();
+  const _confettiQuat = new THREE.Quaternion();
+  const _confettiScale = new THREE.Vector3();
+  const _confettiMat4 = new THREE.Matrix4();
+  const _zeroMat4 = new THREE.Matrix4().makeScale(0, 0, 0);
 
   // Pre-allocated collision body pointer array (avoids concat/allocation per frame!)
   const _activeBodies = [];
 
   /* --------------------------------------------------------------------------
-     MATERIALS (Cupertino Liquid Glass Ruby, Pearl-Silver, Jade, Giant Gold-Ruby)
+     MATERIALS (Obsidian Dark Pro Studio Liquid Glass Apples & Festive Gift Boxes)
   -------------------------------------------------------------------------- */
   const causticTex = track(createCausticDiscTexture(128));
   const softHaloTex = track(createSoftHaloTexture(128));
@@ -356,7 +506,7 @@ export function createApplePhysics({
         attenuationColor: new THREE.Color(0xff9f0a),
         attenuationDistance: 0.95,
         emissive: new THREE.Color(0x8f2208),
-        emissiveIntensity: 0.48,
+        emissiveIntensity: 0.42,
         transmission: 0.38,
         thickness: 1.35,
         ior: 1.54,
@@ -367,10 +517,61 @@ export function createApplePhysics({
         sheen: 1.0,
         sheenColor: new THREE.Color(0xffd60a),
         sheenRoughness: 0.24,
-        envMapIntensity: 2.1,
+        envMapIntensity: 2.05,
       })
     ),
   };
+
+  // Glossy Holiday Crimson & Emerald Glass-Lacquer Gift Box Materials + Metallic Gold Ribbon
+  const giftMaterials = {
+    crimson: track(
+      new THREE.MeshPhysicalMaterial({
+        color: 0xff2952,
+        attenuationColor: new THREE.Color(0xa60026),
+        attenuationDistance: 0.62,
+        emissive: new THREE.Color(0x520618),
+        emissiveIntensity: 0.34,
+        transmission: 0.22,
+        thickness: 0.72,
+        ior: 1.5,
+        roughness: 0.075,
+        metalness: 0.08,
+        clearcoat: 1.0,
+        clearcoatRoughness: 0.028,
+        envMapIntensity: 1.88,
+      })
+    ),
+    emerald: track(
+      new THREE.MeshPhysicalMaterial({
+        color: 0x1fd165,
+        attenuationColor: new THREE.Color(0x06632a),
+        attenuationDistance: 0.66,
+        emissive: new THREE.Color(0x07401c),
+        emissiveIntensity: 0.32,
+        transmission: 0.22,
+        thickness: 0.72,
+        ior: 1.49,
+        roughness: 0.075,
+        metalness: 0.08,
+        clearcoat: 1.0,
+        clearcoatRoughness: 0.028,
+        envMapIntensity: 1.82,
+      })
+    ),
+  };
+
+  const giftGoldMat = track(
+    new THREE.MeshPhysicalMaterial({
+      color: 0xffd966,
+      emissive: new THREE.Color(0x704906),
+      emissiveIntensity: 0.38,
+      metalness: 0.88,
+      roughness: 0.15,
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.05,
+      envMapIntensity: 2.15,
+    })
+  );
 
   const leafMat = track(
     new THREE.MeshPhysicalMaterial({
@@ -594,6 +795,154 @@ export function createApplePhysics({
   }
 
   /* --------------------------------------------------------------------------
+     OBJECT POOL 2B: 3D CHRISTMAS GIFT BOXES (10 pre-allocated rigs, cap = 6)
+  -------------------------------------------------------------------------- */
+  const giftPool = [];
+  for (let i = 0; i < GIFT_POOL_SIZE; i++) {
+    const root = new THREE.Group();
+    root.visible = false;
+    rootGroup.add(root);
+
+    const spinGroup = new THREE.Group();
+    root.add(spinGroup);
+
+    const boxMesh = new THREE.Mesh(bakedAssets.giftBoxGeo, giftMaterials.crimson);
+    boxMesh.castShadow = true;
+    boxMesh.receiveShadow = true;
+    spinGroup.add(boxMesh);
+
+    const ribbonMesh = new THREE.Mesh(bakedAssets.giftRibbonGeo, giftGoldMat);
+    ribbonMesh.castShadow = true;
+    ribbonMesh.receiveShadow = true;
+    spinGroup.add(ribbonMesh);
+
+    // Lid + sculpted 4-loop bow grouped together so resist-rattle bounces the lid smoothly!
+    const lidGroup = new THREE.Group();
+    spinGroup.add(lidGroup);
+
+    const lidMesh = new THREE.Mesh(bakedAssets.giftLidGeo, giftMaterials.crimson);
+    lidMesh.castShadow = true;
+    lidMesh.receiveShadow = true;
+    lidGroup.add(lidMesh);
+
+    const bowMesh = new THREE.Mesh(bakedAssets.giftBowGeo, giftGoldMat);
+    bowMesh.castShadow = true;
+    bowMesh.receiveShadow = true;
+    lidGroup.add(bowMesh);
+
+    const causticMat = track(
+      new THREE.MeshBasicMaterial({
+        map: causticTex,
+        color: VARIANT_CAUSTIC_HEX.gift,
+        transparent: true,
+        opacity: 0.0,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      })
+    );
+    const causticMesh = new THREE.Mesh(causticDiscGeo, causticMat);
+    causticMesh.visible = false;
+    causticMesh.renderOrder = 7;
+    rootGroup.add(causticMesh);
+
+    giftPool.push({
+      kind: 'gift',
+      poolIndex: i,
+      active: false,
+      retiring: false,
+      retireAge: 0,
+      spawnSeq: 0,
+      variant: 'gift',
+      giftColorVariant: 'crimson',
+      isGiant: false,
+      isWedge: false,
+      radius: GIFT_RADIUS,
+      visualScale: GIFT_VISUAL_SCALE,
+      mass: GIFT_RADIUS * GIFT_RADIUS * GIFT_RADIUS * 1.15,
+      x: 0,
+      y: 0,
+      z: 0,
+      vx: 0,
+      vy: 0,
+      vz: 0,
+      rx: 0,
+      ry: 0,
+      rz: 0,
+      omegaX: 0,
+      omegaY: 0,
+      omegaZ: 0,
+      squash: 0,
+      squashVel: 0,
+      hitOffsetX: 0,
+      hitOffsetY: 0,
+      hitVelX: 0,
+      hitVelY: 0,
+      wiggleAngle: 0,
+      wiggleVel: 0,
+      lidLiftY: 0,
+      lidLiftVel: 0,
+      lidTiltZ: 0,
+      lidTiltVel: 0,
+      lastSliceAttemptMs: 0,
+      grounded: false,
+      hasLandedOnce: false,
+      timeSinceLanded: 0,
+      useHeroArcGravity: false,
+      lastBounceSfxMs: 0,
+      sparkAccum: 0,
+      haloIndex: -1,
+      root,
+      spinGroup,
+      boxMesh,
+      ribbonMesh,
+      lidGroup,
+      lidMesh,
+      bowMesh,
+      causticMesh,
+      causticMat,
+    });
+  }
+
+  /* --------------------------------------------------------------------------
+     OBJECT POOL 2C: POPPED TUMBLING GIFT LIDS (6 pre-allocated rigs)
+  -------------------------------------------------------------------------- */
+  const poppedLidPool = [];
+  for (let i = 0; i < POPPED_LID_POOL_SIZE; i++) {
+    const holder = new THREE.Group();
+    holder.visible = false;
+    rootGroup.add(holder);
+
+    const lidMesh = new THREE.Mesh(bakedAssets.giftLidGeo, giftMaterials.crimson);
+    lidMesh.castShadow = true;
+    holder.add(lidMesh);
+
+    const bowMesh = new THREE.Mesh(bakedAssets.giftBowGeo, giftGoldMat);
+    bowMesh.castShadow = true;
+    holder.add(bowMesh);
+
+    poppedLidPool.push({
+      active: false,
+      age: 0,
+      duration: 0.68,
+      x: 0,
+      y: 0,
+      z: 0,
+      vx: 0,
+      vy: 0,
+      vz: 0,
+      rx: 0,
+      ry: 0,
+      rz: 0,
+      omegaX: 0,
+      omegaY: 0,
+      omegaZ: 0,
+      holder,
+      lidMesh,
+    });
+  }
+  let nextPoppedLidCursor = 0;
+
+  /* --------------------------------------------------------------------------
      OBJECT POOL 3: GIANT APPLE GOLDEN HALO RINGS (4 pre-allocated rigs)
   -------------------------------------------------------------------------- */
   const haloRingGeo = track(new THREE.TorusGeometry(0.58, 0.011, 14, 60));
@@ -690,7 +1039,7 @@ export function createApplePhysics({
   const bladeUniforms = {
     uOuterColor: { value: new THREE.Color(0x5ac8fa) },
     uCoreColor: { value: new THREE.Color(0xffffff) },
-    uIntensity: { value: 1.0 },
+    uIntensity: { value: 1.05 },
   };
   const bladeMat = track(
     new THREE.ShaderMaterial({
@@ -711,7 +1060,7 @@ export function createApplePhysics({
   rootGroup.add(bladeMesh);
 
   /* --------------------------------------------------------------------------
-     OBJECT POOL 5: 3D FLASHING SLASH ARCS ON GIANT APPLE (12 pre-allocated)
+     OBJECT POOL 5: 3D FLASHING SLASH ARCS (12 pre-allocated)
   -------------------------------------------------------------------------- */
   const slashGeo = track(buildSlashArcGeometry(20));
   const slashPool = [];
@@ -749,9 +1098,9 @@ export function createApplePhysics({
   let nextSlashCursor = 0;
 
   /* --------------------------------------------------------------------------
-     OBJECT POOL 6: 3D EXPANDING MILESTONE / SHATTER SHOCKWAVE RINGS (8)
+     OBJECT POOL 6: 3D EXPANDING SHOCKWAVE / FIREWORK FLASH RINGS (12)
   -------------------------------------------------------------------------- */
-  const shockRingGeo = track(new THREE.TorusGeometry(0.45, 0.0075, 12, 64));
+  const shockRingGeo = track(new THREE.TorusGeometry(0.45, 0.008, 12, 64));
   const shockPool = [];
   for (let i = 0; i < SHOCKWAVE_POOL_SIZE; i++) {
     const mat = track(
@@ -781,7 +1130,7 @@ export function createApplePhysics({
   let nextShockCursor = 0;
 
   /* --------------------------------------------------------------------------
-     OBJECT POOL 7: 140 POOLED 3D CRYSTAL JUICE & SPARK PARTICLES (1 Draw Call)
+     OBJECT POOL 7: 200 POOLED 3D CRYSTAL JUICE & SPARK PARTICLES (1 Draw Call)
   -------------------------------------------------------------------------- */
   const sparkPosArr = new Float32Array(SPARK_POOL_SIZE * 3);
   const sparkAlphaArr = new Float32Array(SPARK_POOL_SIZE);
@@ -814,7 +1163,7 @@ export function createApplePhysics({
 
   const sparkUniforms = {
     uMap: { value: bakedAssets.particleTex },
-    uPixelRatio: { value: 1.0 },
+    uPixelRatio: { value: initialPixelRatio },
     uOpacityScale: { value: 1.0 },
   };
   const sparkMat = track(
@@ -835,6 +1184,253 @@ export function createApplePhysics({
 
   let nextSparkCursor = 0;
 
+  /* --------------------------------------------------------------------------
+     OBJECT POOL 8: 144 GLOSSY 3D CONFETTI STREAMERS (1 Single InstancedMesh Call!)
+  -------------------------------------------------------------------------- */
+  const confettiGeo = track(buildConfettiRibbonGeometry(6));
+  const confettiMat = track(
+    new THREE.MeshPhysicalMaterial({
+      color: 0xffffff,
+      emissive: new THREE.Color(0x161820),
+      emissiveIntensity: 0.28,
+      metalness: 0.34,
+      roughness: 0.16,
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.05,
+      envMapIntensity: 2.35,
+      side: THREE.DoubleSide,
+    })
+  );
+  const confettiInstancedMesh = new THREE.InstancedMesh(
+    confettiGeo,
+    confettiMat,
+    CONFETTI_POOL_SIZE
+  );
+  confettiInstancedMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  confettiInstancedMesh.frustumCulled = false;
+  confettiInstancedMesh.visible = false;
+  confettiInstancedMesh.renderOrder = 11;
+  rootGroup.add(confettiInstancedMesh);
+
+  // Pre-allocate instanceColor buffer and zero out matrices at startup (zero lazy runtime alloc!)
+  _tmpColor.setHex(0xffffff);
+  for (let i = 0; i < CONFETTI_POOL_SIZE; i++) {
+    confettiInstancedMesh.setMatrixAt(i, _zeroMat4);
+    confettiInstancedMesh.setColorAt(i, _tmpColor);
+  }
+  confettiInstancedMesh.instanceMatrix.needsUpdate = true;
+  if (confettiInstancedMesh.instanceColor) {
+    confettiInstancedMesh.instanceColor.setUsage(THREE.DynamicDrawUsage);
+    confettiInstancedMesh.instanceColor.needsUpdate = true;
+  }
+
+  const confettiActive = new Uint8Array(CONFETTI_POOL_SIZE);
+  const confettiX = new Float32Array(CONFETTI_POOL_SIZE);
+  const confettiY = new Float32Array(CONFETTI_POOL_SIZE);
+  const confettiZ = new Float32Array(CONFETTI_POOL_SIZE);
+  const confettiVx = new Float32Array(CONFETTI_POOL_SIZE);
+  const confettiVy = new Float32Array(CONFETTI_POOL_SIZE);
+  const confettiVz = new Float32Array(CONFETTI_POOL_SIZE);
+  const confettiRx = new Float32Array(CONFETTI_POOL_SIZE);
+  const confettiRy = new Float32Array(CONFETTI_POOL_SIZE);
+  const confettiRz = new Float32Array(CONFETTI_POOL_SIZE);
+  const confettiOx = new Float32Array(CONFETTI_POOL_SIZE);
+  const confettiOy = new Float32Array(CONFETTI_POOL_SIZE);
+  const confettiOz = new Float32Array(CONFETTI_POOL_SIZE);
+  const confettiAge = new Float32Array(CONFETTI_POOL_SIZE);
+  const confettiLife = new Float32Array(CONFETTI_POOL_SIZE);
+  const confettiScaleArr = new Float32Array(CONFETTI_POOL_SIZE);
+  const confettiFlutterPhase = new Float32Array(CONFETTI_POOL_SIZE);
+  const confettiFlutterFreq = new Float32Array(CONFETTI_POOL_SIZE);
+  const confettiFlutterAmp = new Float32Array(CONFETTI_POOL_SIZE);
+  const confettiDrag = new Float32Array(CONFETTI_POOL_SIZE);
+
+  let nextConfettiCursor = 0;
+  let activeConfettiCount = 0;
+
+  /* --------------------------------------------------------------------------
+     OBJECT POOL 9: MINI 3D FIREWORK ROCKETS + 270 HDR BLOSSOM PARTICLES + FLASH ORBS
+  -------------------------------------------------------------------------- */
+  const rocketHeadGeo = track(new THREE.SphereGeometry(0.052, 16, 12));
+  const rocketTailGeo = track(new THREE.CylinderGeometry(0.036, 0.004, 0.34, 12, 1, true));
+  rocketTailGeo.translate(0, -0.18, 0);
+
+  const fireworkRockets = [];
+  for (let i = 0; i < FIREWORK_ROCKET_POOL_SIZE; i++) {
+    const holder = new THREE.Group();
+    holder.visible = false;
+    rootGroup.add(holder);
+
+    const headMat = track(
+      new THREE.MeshBasicMaterial({
+        color: 0xffffff,
+        blending: THREE.AdditiveBlending,
+        transparent: true,
+        opacity: 1.0,
+        depthWrite: false,
+      })
+    );
+    headMat.color.setRGB(2.4, 2.0, 1.1);
+    const headMesh = new THREE.Mesh(rocketHeadGeo, headMat);
+    headMesh.scale.set(0.88, 1.85, 0.88);
+    headMesh.renderOrder = 14;
+    holder.add(headMesh);
+
+    const tailMat = track(
+      new THREE.MeshBasicMaterial({
+        color: 0xffc845,
+        blending: THREE.AdditiveBlending,
+        transparent: true,
+        opacity: 0.78,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+      })
+    );
+    const tailMesh = new THREE.Mesh(rocketTailGeo, tailMat);
+    tailMesh.renderOrder = 13;
+    holder.add(tailMesh);
+
+    const glowMat = track(
+      new THREE.SpriteMaterial({
+        map: softHaloTex,
+        color: 0xffe07a,
+        transparent: true,
+        opacity: 0.9,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      })
+    );
+    const glowSprite = new THREE.Sprite(glowMat);
+    glowSprite.scale.set(0.62, 0.62, 1.0);
+    glowSprite.renderOrder = 13;
+    holder.add(glowSprite);
+
+    fireworkRockets.push({
+      active: false,
+      age: 0,
+      duration: 0.42,
+      startX: 0,
+      startY: 0,
+      startZ: 0,
+      targetX: 0,
+      targetY: 0.8,
+      targetZ: 0.24,
+      prevX: 0,
+      prevY: 0,
+      prevZ: 0,
+      wobblePhase: 0,
+      emberAccum: 0,
+      themeIndex: 0,
+      holder,
+      headMat,
+      tailMat,
+      glowMat,
+    });
+  }
+  let nextRocketCursor = 0;
+
+  // Apex radial flash orbs + active burst counters (for getState().activeFireworks)
+  const fireworkFlashes = [];
+  for (let i = 0; i < FIREWORK_FLASH_POOL_SIZE; i++) {
+    const mat = track(
+      new THREE.SpriteMaterial({
+        map: softHaloTex,
+        color: 0xfff2b2,
+        transparent: true,
+        opacity: 0,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      })
+    );
+    const sprite = new THREE.Sprite(mat);
+    sprite.visible = false;
+    sprite.renderOrder = 14;
+    rootGroup.add(sprite);
+
+    fireworkFlashes.push({
+      active: false,
+      age: 0,
+      flashDuration: 0.28,
+      blossomDuration: 1.55,
+      sprite,
+      mat,
+    });
+  }
+  let nextFlashCursor = 0;
+
+  // 270 HDR Spherical Firework Blossom Particles (1 Single Points Draw Call)
+  const fwPosArr = new Float32Array(FIREWORK_PARTICLE_POOL_SIZE * 3);
+  const fwAlphaArr = new Float32Array(FIREWORK_PARTICLE_POOL_SIZE);
+  const fwSizeArr = new Float32Array(FIREWORK_PARTICLE_POOL_SIZE);
+  const fwColorArr = new Float32Array(FIREWORK_PARTICLE_POOL_SIZE * 3);
+  const fwTwinkleArr = new Float32Array(FIREWORK_PARTICLE_POOL_SIZE);
+
+  const fwVelX = new Float32Array(FIREWORK_PARTICLE_POOL_SIZE);
+  const fwVelY = new Float32Array(FIREWORK_PARTICLE_POOL_SIZE);
+  const fwVelZ = new Float32Array(FIREWORK_PARTICLE_POOL_SIZE);
+  const fwAge = new Float32Array(FIREWORK_PARTICLE_POOL_SIZE);
+  const fwLife = new Float32Array(FIREWORK_PARTICLE_POOL_SIZE);
+  const fwBaseSize = new Float32Array(FIREWORK_PARTICLE_POOL_SIZE);
+  const fwDrag = new Float32Array(FIREWORK_PARTICLE_POOL_SIZE);
+  const fwGravity = new Float32Array(FIREWORK_PARTICLE_POOL_SIZE);
+  const fwActive = new Uint8Array(FIREWORK_PARTICLE_POOL_SIZE);
+
+  const fwGeo = track(new THREE.BufferGeometry());
+  const fwPosAttr = new THREE.BufferAttribute(fwPosArr, 3);
+  const fwAlphaAttr = new THREE.BufferAttribute(fwAlphaArr, 1);
+  const fwSizeAttr = new THREE.BufferAttribute(fwSizeArr, 1);
+  const fwColorAttr = new THREE.BufferAttribute(fwColorArr, 3);
+  const fwTwinkleAttr = new THREE.BufferAttribute(fwTwinkleArr, 1);
+  fwPosAttr.setUsage(THREE.DynamicDrawUsage);
+  fwAlphaAttr.setUsage(THREE.DynamicDrawUsage);
+  fwSizeAttr.setUsage(THREE.DynamicDrawUsage);
+  fwColorAttr.setUsage(THREE.DynamicDrawUsage);
+  fwTwinkleAttr.setUsage(THREE.DynamicDrawUsage);
+  fwGeo.setAttribute('position', fwPosAttr);
+  fwGeo.setAttribute('aAlpha', fwAlphaAttr);
+  fwGeo.setAttribute('aSize', fwSizeAttr);
+  fwGeo.setAttribute('aColor', fwColorAttr);
+  fwGeo.setAttribute('aTwinkle', fwTwinkleAttr);
+
+  const fireworkUniforms = {
+    uMap: { value: bakedAssets.particleTex },
+    uPixelRatio: { value: initialPixelRatio },
+    uTime: { value: 0 },
+  };
+  const fwMat = track(
+    new THREE.ShaderMaterial({
+      vertexShader: FIREWORK_VERT,
+      fragmentShader: FIREWORK_FRAG,
+      uniforms: fireworkUniforms,
+      transparent: true,
+      depthWrite: false,
+      depthTest: true,
+      blending: THREE.AdditiveBlending,
+    })
+  );
+  const fireworkPointsMesh = new THREE.Points(fwGeo, fwMat);
+  fireworkPointsMesh.frustumCulled = false;
+  fireworkPointsMesh.renderOrder = 14;
+  rootGroup.add(fireworkPointsMesh);
+
+  let nextFwParticleCursor = 0;
+
+  /* --------------------------------------------------------------------------
+     OBJECT POOL 10: 10-SECOND SCAM REVEAL TIMERS (Pre-allocated, Zero GC)
+  -------------------------------------------------------------------------- */
+  const scamTimers = [];
+  for (let i = 0; i < SCAM_TIMER_POOL_SIZE; i++) {
+    scamTimers.push({
+      active: false,
+      remaining: 0,
+      deadlineMs: 0,
+      deltaMs: GIFT_BONUS_MS,
+    });
+  }
+
+  /* --------------------------------------------------------------------------
+     VFX SPAWNERS (ZERO PER-FRAME ALLOCATIONS)
+  -------------------------------------------------------------------------- */
   function spawnSpark(x, y, z, vx, vy, vz, colorHex, size, life, gravity = -6.0, realTime = false) {
     const idx = nextSparkCursor;
     nextSparkCursor = (nextSparkCursor + 1) % SPARK_POOL_SIZE;
@@ -910,15 +1506,245 @@ export function createApplePhysics({
     ring.mesh.visible = true;
   }
 
+  function spawnPoppedLid(x, y, z, rx, ry, rz, giftColorVariant) {
+    const lid = poppedLidPool[nextPoppedLidCursor];
+    nextPoppedLidCursor = (nextPoppedLidCursor + 1) % POPPED_LID_POOL_SIZE;
+    lid.active = true;
+    lid.age = 0;
+    lid.duration = 0.68;
+    lid.x = x;
+    lid.y = y + 0.04;
+    lid.z = z;
+    lid.vx = (Math.random() - 0.5) * 2.5;
+    lid.vy = 4.4 + Math.random() * 1.4;
+    lid.vz = 0.35 + Math.random() * 0.65;
+    lid.rx = rx;
+    lid.ry = ry;
+    lid.rz = rz;
+    lid.omegaX = (Math.random() - 0.5) * 10.0;
+    lid.omegaY = (Math.random() - 0.5) * 9.0;
+    lid.omegaZ = (Math.random() < 0.5 ? 1 : -1) * (7.0 + Math.random() * 4.5);
+    lid.lidMesh.material = giftMaterials[giftColorVariant] || giftMaterials.crimson;
+    lid.holder.position.set(lid.x, lid.y, lid.z);
+    lid.holder.rotation.set(lid.rx, lid.ry, lid.rz);
+    lid.holder.scale.setScalar(GIFT_VISUAL_SCALE);
+    lid.holder.visible = true;
+  }
+
+  function spawnConfettiBurst(x, y, z, count = CONFETTI_PER_POP) {
+    let colorChanged = false;
+    for (let k = 0; k < count; k++) {
+      const idx = nextConfettiCursor;
+      nextConfettiCursor = (nextConfettiCursor + 1) % CONFETTI_POOL_SIZE;
+
+      if (!confettiActive[idx]) {
+        activeConfettiCount += 1;
+      }
+      confettiActive[idx] = 1;
+
+      const az = (k / count) * Math.PI * 2 + (Math.random() - 0.5) * 0.35;
+      const radialSpeed = 1.45 + Math.random() * 3.1;
+      confettiX[idx] = x + Math.cos(az) * 0.08;
+      confettiY[idx] = y + 0.14 + Math.random() * 0.08;
+      confettiZ[idx] = z + Math.sin(az) * 0.06 + 0.05;
+
+      confettiVx[idx] = Math.cos(az) * radialSpeed;
+      confettiVy[idx] = 4.1 + Math.random() * 3.5;
+      confettiVz[idx] = Math.sin(az) * radialSpeed * 0.58 + 0.35;
+
+      confettiRx[idx] = Math.random() * Math.PI * 2;
+      confettiRy[idx] = Math.random() * Math.PI * 2;
+      confettiRz[idx] = Math.random() * Math.PI * 2;
+      confettiOx[idx] = (Math.random() - 0.5) * 15.0;
+      confettiOy[idx] = (Math.random() - 0.5) * 13.0;
+      confettiOz[idx] = (Math.random() - 0.5) * 15.0;
+
+      confettiAge[idx] = 0;
+      confettiLife[idx] = 2.05 + Math.random() * 0.95;
+      confettiScaleArr[idx] = 0.88 + Math.random() * 0.44;
+      confettiFlutterPhase[idx] = Math.random() * Math.PI * 2;
+      confettiFlutterFreq[idx] = 5.2 + Math.random() * 4.2;
+      confettiFlutterAmp[idx] = 0.42 + Math.random() * 0.48;
+      confettiDrag[idx] = 1.85 + Math.random() * 0.75;
+
+      // Cycle all 6 festive Apple colors evenly so every pop looks brilliantly colorful!
+      const colorHex = CONFETTI_PALETTE_HEX[k % CONFETTI_PALETTE_HEX.length];
+      _tmpColor.setHex(colorHex).multiplyScalar(1.24);
+      confettiInstancedMesh.setColorAt(idx, _tmpColor);
+
+      // Write valid initial matrix immediately so frame-0 renders cleanly without 1-frame delay
+      _confettiPos.set(confettiX[idx], confettiY[idx], confettiZ[idx]);
+      _confettiEuler.set(confettiRx[idx], confettiRy[idx], confettiRz[idx]);
+      _confettiQuat.setFromEuler(_confettiEuler);
+      const sc0 = confettiScaleArr[idx];
+      _confettiScale.set(sc0, sc0, sc0);
+      _confettiMat4.compose(_confettiPos, _confettiQuat, _confettiScale);
+      confettiInstancedMesh.setMatrixAt(idx, _confettiMat4);
+      colorChanged = true;
+    }
+
+    confettiInstancedMesh.visible = true;
+    confettiInstancedMesh.instanceMatrix.needsUpdate = true;
+    if (colorChanged && confettiInstancedMesh.instanceColor) {
+      confettiInstancedMesh.instanceColor.needsUpdate = true;
+    }
+  }
+
+  let fireworkThemeCursor = 0;
+
+  function launchFireworkRocket(x, y, z) {
+    const rocket = fireworkRockets[nextRocketCursor];
+    nextRocketCursor = (nextRocketCursor + 1) % FIREWORK_ROCKET_POOL_SIZE;
+
+    const themeIndex = fireworkThemeCursor % FIREWORK_THEMES.length;
+    fireworkThemeCursor += 1;
+
+    rocket.active = true;
+    rocket.age = 0;
+    rocket.duration = 0.42;
+    rocket.startX = x;
+    rocket.startY = y + 0.14;
+    rocket.startZ = z + 0.08;
+    // Low-air apex right above progress bar (y = 0.58..0.94), crystal clear below 3D clock on Desktop & Mobile!
+    rocket.targetX = clamp(x + (Math.random() - 0.5) * 0.72, -2.35, 2.05);
+    rocket.targetY = 0.58 + Math.random() * 0.36;
+    rocket.targetZ = 0.24;
+    rocket.prevX = rocket.startX;
+    rocket.prevY = rocket.startY;
+    rocket.prevZ = rocket.startZ;
+    rocket.wobblePhase = Math.random() * Math.PI * 2;
+    rocket.emberAccum = 0;
+    rocket.themeIndex = themeIndex;
+
+    const primaryHex = FIREWORK_THEMES[themeIndex][0];
+    rocket.tailMat.color.setHex(primaryHex);
+    rocket.glowMat.color.setHex(primaryHex);
+    rocket.holder.position.set(rocket.startX, rocket.startY, rocket.startZ);
+    rocket.holder.rotation.set(0, 0, 0);
+    rocket.holder.visible = true;
+
+    emitSfx('fireworkLaunch');
+  }
+
+  function detonateFirework(x, y, z, themeIndex) {
+    const theme = FIREWORK_THEMES[themeIndex % FIREWORK_THEMES.length];
+    const outerCount = 42;
+    const coreCount = FIREWORK_PARTICLES_PER_BURST - outerCount; // 12 -> total = 54!
+
+    // 1. 42-particle 3D Fibonacci spherical peony shell
+    for (let i = 0; i < outerCount; i++) {
+      const idx = nextFwParticleCursor;
+      nextFwParticleCursor = (nextFwParticleCursor + 1) % FIREWORK_PARTICLE_POOL_SIZE;
+
+      const u = (i + 0.5) / outerCount;
+      const ny = 1 - 2 * u;
+      const rRing = Math.sqrt(Math.max(0, 1 - ny * ny));
+      const theta = GOLDEN_ANGLE * i + (Math.random() - 0.5) * 0.18;
+      const nx = Math.cos(theta) * rRing;
+      const nz = Math.sin(theta) * rRing;
+
+      const speed = 2.6 + Math.random() * 1.45;
+      const i3 = idx * 3;
+      fwPosArr[i3] = x + nx * 0.04;
+      fwPosArr[i3 + 1] = y + ny * 0.04;
+      fwPosArr[i3 + 2] = z + nz * 0.04;
+
+      fwVelX[idx] = nx * speed;
+      fwVelY[idx] = ny * speed + 0.35;
+      fwVelZ[idx] = nz * speed * 0.72;
+      fwAge[idx] = 0;
+      fwLife[idx] = 1.25 + Math.random() * 0.45;
+      fwBaseSize[idx] = 0.125 + Math.random() * 0.055;
+      fwDrag[idx] = 2.05 + Math.random() * 0.35;
+      fwGravity[idx] = -2.35;
+      fwTwinkleArr[idx] = Math.random() * Math.PI * 2;
+      fwActive[idx] = 1;
+
+      const colHex = theme[i % theme.length];
+      _tmpColor.setHex(colHex);
+      fwColorArr[i3] = _tmpColor.r;
+      fwColorArr[i3 + 1] = _tmpColor.g;
+      fwColorArr[i3 + 2] = _tmpColor.b;
+      fwAlphaArr[idx] = 1.0;
+      fwSizeArr[idx] = fwBaseSize[idx];
+    }
+
+    // 2. 12-particle dazzling golden-pearl inner core starburst
+    for (let i = 0; i < coreCount; i++) {
+      const idx = nextFwParticleCursor;
+      nextFwParticleCursor = (nextFwParticleCursor + 1) % FIREWORK_PARTICLE_POOL_SIZE;
+
+      const u = (i + 0.5) / coreCount;
+      const ny = 1 - 2 * u;
+      const rRing = Math.sqrt(Math.max(0, 1 - ny * ny));
+      const theta = GOLDEN_ANGLE * (i + 7) + (Math.random() - 0.5) * 0.25;
+      const nx = Math.cos(theta) * rRing;
+      const nz = Math.sin(theta) * rRing;
+
+      const speed = 1.05 + Math.random() * 0.85;
+      const i3 = idx * 3;
+      fwPosArr[i3] = x;
+      fwPosArr[i3 + 1] = y;
+      fwPosArr[i3 + 2] = z;
+
+      fwVelX[idx] = nx * speed;
+      fwVelY[idx] = ny * speed + 0.2;
+      fwVelZ[idx] = nz * speed * 0.65;
+      fwAge[idx] = 0;
+      fwLife[idx] = 0.85 + Math.random() * 0.38;
+      fwBaseSize[idx] = 0.15 + Math.random() * 0.04;
+      fwDrag[idx] = 2.6;
+      fwGravity[idx] = -1.6;
+      fwTwinkleArr[idx] = Math.random() * Math.PI * 2;
+      fwActive[idx] = 1;
+
+      _tmpColor.setHex(i % 2 === 0 ? 0xfff8dc : 0xffd60a);
+      fwColorArr[i3] = _tmpColor.r;
+      fwColorArr[i3 + 1] = _tmpColor.g;
+      fwColorArr[i3 + 2] = _tmpColor.b;
+      fwAlphaArr[idx] = 1.0;
+      fwSizeArr[idx] = fwBaseSize[idx];
+    }
+
+    fwPosAttr.needsUpdate = true;
+    fwAlphaAttr.needsUpdate = true;
+    fwSizeAttr.needsUpdate = true;
+    fwColorAttr.needsUpdate = true;
+    fwTwinkleAttr.needsUpdate = true;
+
+    // 3. Brief radial flash ring + luminous central flash orb + Karis Bloom pulse
+    const flash = fireworkFlashes[nextFlashCursor];
+    nextFlashCursor = (nextFlashCursor + 1) % FIREWORK_FLASH_POOL_SIZE;
+    flash.active = true;
+    flash.age = 0;
+    flash.flashDuration = 0.28;
+    flash.blossomDuration = 1.55;
+    flash.mat.color.setHex(theme[0]);
+    flash.mat.opacity = 0.96;
+    flash.sprite.position.set(x, y, z);
+    flash.sprite.scale.set(0.45, 0.45, 1.0);
+    flash.sprite.visible = true;
+
+    spawnShockwave(x, y, z + 0.02, theme[0], 2.45, 0.38);
+    spawnShockwave(x, y, z + 0.04, 0xfff8e0, 1.55, 0.26);
+
+    fireworkBloomBoost = 1.0;
+    shakeAmp = Math.min(0.18, shakeAmp + 0.055);
+    emitSfx('fireworkBurst');
+  }
+
   /* --------------------------------------------------------------------------
      ENGINE STATE
   -------------------------------------------------------------------------- */
-  let currentTheme = 'dark';
+  const currentTheme = 'dark';
   let totalDropped = 0;
   let spawnCounter = 0;
+  let giftVariantToggle = 0;
   let hitSeqCounter = 0;
   let giantGlowPulse = 0;
   let hitStopTimer = 0;
+  let fireworkBloomBoost = 0;
+  let lastNotifiedFwBloom = -1;
 
   // Bullet-Time Frenzy state
   const bulletTime = {
@@ -962,6 +1788,7 @@ export function createApplePhysics({
      POOL HELPERS & COUNTING
   -------------------------------------------------------------------------- */
   function contactHalfHeight(b) {
+    if (b.kind === 'gift') return GIFT_CONTACT_HALF_HEIGHT;
     return b.kind === 'whole' ? b.radius * 0.80 : b.radius * 0.68;
   }
 
@@ -981,12 +1808,40 @@ export function createApplePhysics({
     return n;
   }
 
+  function countActiveGifts() {
+    let n = 0;
+    for (let i = 0; i < GIFT_POOL_SIZE; i++) {
+      if (giftPool[i].active && !giftPool[i].retiring) n++;
+    }
+    return n;
+  }
+
+  function countPendingScams() {
+    let n = 0;
+    for (let i = 0; i < SCAM_TIMER_POOL_SIZE; i++) {
+      if (scamTimers[i].active) n++;
+    }
+    return n;
+  }
+
+  function countActiveFireworks() {
+    let n = 0;
+    for (let i = 0; i < FIREWORK_ROCKET_POOL_SIZE; i++) {
+      if (fireworkRockets[i].active) n++;
+    }
+    for (let i = 0; i < FIREWORK_FLASH_POOL_SIZE; i++) {
+      if (fireworkFlashes[i].active) n++;
+    }
+    return n;
+  }
+
   function emitCounts() {
     if (!cbCountChange) return;
     cbCountChange({
       totalDropped,
       wholeCount: countActiveWholes(),
       halfCount: countActiveSlices(),
+      giftCount: countActiveGifts(),
     });
   }
 
@@ -1020,30 +1875,14 @@ export function createApplePhysics({
     body.causticMesh.visible = false;
   }
 
-  function acquireWholeSlot() {
-    for (let i = 0; i < WHOLE_POOL_SIZE; i++) {
-      if (!wholePool[i].active) return wholePool[i];
+  function acquireFromPool(pool) {
+    for (let i = 0; i < pool.length; i++) {
+      if (!pool[i].active) return pool[i];
     }
     // Fallback: recycle oldest retiring slot
     let best = null;
-    for (let i = 0; i < WHOLE_POOL_SIZE; i++) {
-      const b = wholePool[i];
-      if (b.retiring && (!best || b.retireAge > best.retireAge)) best = b;
-    }
-    if (best) {
-      deactivateBody(best);
-      return best;
-    }
-    return null;
-  }
-
-  function acquireSliceSlot() {
-    for (let i = 0; i < SLICE_POOL_SIZE; i++) {
-      if (!slicePool[i].active) return slicePool[i];
-    }
-    let best = null;
-    for (let i = 0; i < SLICE_POOL_SIZE; i++) {
-      const b = slicePool[i];
+    for (let i = 0; i < pool.length; i++) {
+      const b = pool[i];
       if (b.retiring && (!best || b.retireAge > best.retireAge)) best = b;
     }
     if (best) {
@@ -1091,6 +1930,16 @@ export function createApplePhysics({
     return includeRestingFallback ? bestAny : null;
   }
 
+  function findActiveGift() {
+    let best = null;
+    for (let i = 0; i < GIFT_POOL_SIZE; i++) {
+      const g = giftPool[i];
+      if (!g.active || g.retiring) continue;
+      if (!best || g.spawnSeq > best.spawnSeq) best = g;
+    }
+    return best;
+  }
+
   function projectToScreen(wx, wy, wz) {
     _tmpProj.set(wx, wy, wz);
     camera.updateMatrixWorld();
@@ -1107,10 +1956,312 @@ export function createApplePhysics({
   }
 
   /* --------------------------------------------------------------------------
-     CORE ACTION 1: DROP WHOLE APPLE FROM 3D TREE (Regular or Rare Giant)
+     CORE ACTION 1B: 3D CHRISTMAS GIFT BOX SPAWN, RATTLE, POP & 10s SCAM PRANK
   -------------------------------------------------------------------------- */
-  function dropFromTree({ forceGiant = false, targetX = null } = {}) {
-    const roll = rollTreeDrop({ forceGiant });
+  function spawnGiftFromTree({ targetX = null } = {}) {
+    // Enforce MAX_GIFTS = 6 cleanly before inserting
+    const activeGifts = countActiveGifts();
+    const toEvict = planEvictions(activeGifts, 1, MAX_GIFTS);
+    if (toEvict > 0) {
+      evictOldestFromPool(giftPool, toEvict, draggedBody);
+    }
+
+    const slot = acquireFromPool(giftPool);
+    if (!slot) return null;
+
+    let spawnX = BAR_CONFIG.treeX - 0.16;
+    let spawnY = BAR_CONFIG.treeBaseY + 1.58;
+    let spawnZ = 0.34;
+    if (stage3D) {
+      const picked = stage3D.getCanopySpawnPos();
+      if (picked) {
+        spawnX = picked.x;
+        spawnY = picked.y;
+        spawnZ = picked.z;
+      }
+      stage3D.impulseTree(-1.18);
+    }
+
+    const minBarX = BAR_CONFIG.barLeftX + GIFT_RADIUS + 0.24;
+    const maxBarX = BAR_CONFIG.barRightX - GIFT_RADIUS - 0.24;
+    let landX;
+    if (Number.isFinite(targetX)) {
+      landX = clamp(targetX, minBarX, maxBarX);
+    } else {
+      // Favor prominent, easily clickable middle-to-right stage band on both Desktop & Mobile
+      landX = clamp(-1.85 + Math.random() * 3.85, minBarX, maxBarX);
+    }
+
+    const landY = BAR_CONFIG.surfaceY + GIFT_CONTACT_HALF_HEIGHT;
+    const initialVy = 4.25 + Math.random() * 0.95;
+    const launch = computeLaunchVelocity(spawnX, spawnY, landX, landY, initialVy, GRAVITY);
+
+    spawnCounter += 1;
+    // Alternate holiday crimson & emerald lacquer so multiple gifts look festive together!
+    const giftColorVariant = giftVariantToggle % 2 === 0 ? 'crimson' : 'emerald';
+    giftVariantToggle += 1;
+    const bodyMat = giftMaterials[giftColorVariant];
+
+    slot.active = true;
+    slot.retiring = false;
+    slot.retireAge = 0;
+    slot.spawnSeq = spawnCounter;
+    slot.variant = 'gift';
+    slot.giftColorVariant = giftColorVariant;
+    slot.radius = GIFT_RADIUS;
+    slot.visualScale = GIFT_VISUAL_SCALE;
+    slot.mass = GIFT_RADIUS * GIFT_RADIUS * GIFT_RADIUS * 1.15;
+
+    slot.x = spawnX;
+    slot.y = spawnY;
+    slot.z = clamp(0.06 + (Math.random() - 0.5) * 0.14, -Z_LIMIT, Z_LIMIT);
+    slot.vx = launch.vx;
+    slot.vy = launch.vy;
+    slot.vz = (Math.random() - 0.5) * 0.14;
+
+    slot.rx = (Math.random() - 0.5) * 0.22;
+    slot.ry = (Math.random() - 0.5) * 0.9 + 0.32; // Slightly angled 3/4 view shows beveled cube & bow!
+    slot.rz = (Math.random() - 0.5) * 0.22;
+    slot.omegaX = (Math.random() - 0.5) * 2.2;
+    slot.omegaY = (Math.random() < 0.5 ? 1 : -1) * (2.6 + Math.random() * 1.2);
+    slot.omegaZ = 2.8 + Math.random() * 1.5;
+
+    slot.squash = 0;
+    slot.squashVel = 1.25;
+    slot.hitOffsetX = 0;
+    slot.hitOffsetY = 0;
+    slot.hitVelX = 0;
+    slot.hitVelY = 0;
+    slot.wiggleAngle = 0;
+    slot.wiggleVel = 0;
+    slot.lidLiftY = 0;
+    slot.lidLiftVel = 0;
+    slot.lidTiltZ = 0;
+    slot.lidTiltVel = 0;
+    slot.lastSliceAttemptMs = 0;
+    slot.grounded = false;
+    slot.hasLandedOnce = false;
+    slot.timeSinceLanded = 0;
+    slot.useHeroArcGravity = false;
+    slot.lastBounceSfxMs = 0;
+    slot.sparkAccum = 0;
+
+    slot.boxMesh.material = bodyMat;
+    slot.lidMesh.material = bodyMat;
+    slot.causticMat.color.setHex(VARIANT_CAUSTIC_HEX.gift);
+    slot.lidGroup.position.set(0, 0, 0);
+    slot.lidGroup.rotation.set(0, 0, 0);
+    slot.root.position.set(slot.x, slot.y, slot.z);
+    slot.root.scale.setScalar(slot.visualScale);
+    slot.spinGroup.rotation.set(slot.rx, slot.ry, slot.rz);
+    slot.root.visible = true;
+
+    // Subtle festive golden shimmer off the Christmas tree!
+    spawnSparkBurst(spawnX, spawnY, spawnZ + 0.08, 8, '#ffd60a', 0.9, 2.5, 0.06, false);
+    emitSfx('treePluck');
+    emitCounts();
+
+    return {
+      isGift: true,
+      isGiant: false,
+      isSplit: false,
+      variant: 'gift',
+      giftColorVariant,
+      giftCount: countActiveGifts(),
+      totalDropped,
+      wholeCount: countActiveWholes(),
+      halfCount: countActiveSlices(),
+    };
+  }
+
+  function armScamTimer() {
+    const nowMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    let slot = null;
+    for (let i = 0; i < SCAM_TIMER_POOL_SIZE; i++) {
+      if (!scamTimers[i].active) {
+        slot = scamTimers[i];
+        break;
+      }
+    }
+    if (!slot) {
+      // Recycle slot closest to expiring if >16 simultaneous gifts popped
+      slot = scamTimers[0];
+      for (let i = 1; i < SCAM_TIMER_POOL_SIZE; i++) {
+        if (scamTimers[i].remaining < slot.remaining) {
+          slot = scamTimers[i];
+        }
+      }
+    }
+    slot.active = true;
+    slot.remaining = GIFT_SCAM_DELAY_MS / 1000;
+    slot.deadlineMs = nowMs + GIFT_SCAM_DELAY_MS;
+    slot.deltaMs = GIFT_BONUS_MS;
+    return slot;
+  }
+
+  function fireScamRevealForSlot(slot) {
+    const revertDelta = -slot.deltaMs;
+    slot.active = false;
+    slot.remaining = 0;
+    slot.deadlineMs = 0;
+
+    shakeAmp = Math.min(0.22, shakeAmp + 0.085);
+    if (cbTimeScam) {
+      cbTimeScam({
+        deltaMs: revertDelta,
+        message: SCAM_MESSAGE,
+      });
+    }
+    emitSfx('scamReveal');
+    return Math.abs(revertDelta);
+  }
+
+  function rattleGift(gift) {
+    // Cute spring wiggle + lid lift bounce + golden sparkles + rattle SFX!
+    const dir = Math.random() < 0.5 ? 1 : -1;
+    gift.wiggleVel += dir * 14.5;
+    gift.squashVel -= 2.2;
+    gift.hitVelX += dir * 1.4;
+    gift.hitVelY += 1.25;
+    gift.lidLiftVel = 3.6;
+    gift.lidTiltVel = dir * 6.8;
+    gift.vy = Math.max(gift.vy, 1.95);
+    gift.vx += dir * 0.42;
+    gift.grounded = false;
+
+    spawnSparkBurst(gift.x, gift.y + 0.14, gift.z + 0.1, 10, '#ffd60a', 1.1, 2.9, 0.062, true);
+    emitSfx('giftRattle');
+  }
+
+  function popGiftOpen(gift) {
+    const gx = gift.x;
+    const gy = gift.y;
+    const gz = gift.z;
+    const rx = gift.rx;
+    const ry = gift.ry;
+    const rz = gift.rz;
+    const giftColorVariant = gift.giftColorVariant;
+
+    if (draggedBody === gift) {
+      draggedBody = null;
+      if (mode === 'drag') {
+        mode = 'idle';
+        primaryPointerId = -1;
+      }
+    }
+
+    // 1. Remove gift box body & kick lid tumbling joyfully upward
+    deactivateBody(gift);
+    spawnPoppedLid(gx, gy, gz, rx, ry, rz, giftColorVariant);
+    emitSfx('giftPop');
+    if (stage3D) stage3D.impulseBar(1.12, gx, '#ffd60a');
+
+    // Immediate opening flash & celebratory golden sparks
+    spawnShockwave(gx, gy + 0.1, gz + 0.14, 0xffd60a, 1.75, 0.32);
+    spawnSparkBurst(gx, gy + 0.12, gz + 0.12, 16, '#ffd60a', 1.8, 4.8, 0.078, true);
+
+    // 2. Colorful 36-ribbon 3D Confetti Streamers Burst
+    spawnConfettiBurst(gx, gy, gz, CONFETTI_PER_POP);
+
+    // 3. Mini 3D Firework Rocket -> Low-Air 54-Particle Spherical Explosion
+    launchFireworkRocket(gx, gy, gz);
+
+    // 4. Grant +1:00 Bonus Time immediately & arm 10-second Scam Reveal
+    const { screenX, screenY } = projectToScreen(gx, Math.max(gy + 0.56, 0.36), gz);
+    armScamTimer();
+    if (cbTimeBonus) {
+      cbTimeBonus({
+        deltaMs: GIFT_BONUS_MS,
+        screenX,
+        screenY,
+      });
+    }
+    emitSfx('timeBonus');
+    emitCounts();
+
+    return {
+      popped: true,
+      resisted: false,
+      found: true,
+      deltaMs: GIFT_BONUS_MS,
+      screenX,
+      screenY,
+      giftCount: countActiveGifts(),
+      pendingScamCount: countPendingScams(),
+    };
+  }
+
+  function attemptPopGift(gift, { force = false } = {}) {
+    if (!gift || !gift.active || gift.retiring) {
+      return {
+        popped: false,
+        resisted: false,
+        found: false,
+        giftCount: countActiveGifts(),
+        pendingScamCount: countPendingScams(),
+      };
+    }
+
+    const shouldPop = force || Math.random() < GIFT_POP_CHANCE;
+    if (shouldPop) {
+      return popGiftOpen(gift);
+    }
+
+    rattleGift(gift);
+    return {
+      popped: false,
+      resisted: true,
+      found: true,
+      giftCount: countActiveGifts(),
+      pendingScamCount: countPendingScams(),
+    };
+  }
+
+  function dropGiftBox(opts = {}) {
+    return spawnGiftFromTree(opts);
+  }
+
+  function popGiftBox({ force = true } = {}) {
+    const target = findActiveGift();
+    if (!target) {
+      return {
+        popped: false,
+        resisted: false,
+        found: false,
+        giftCount: 0,
+        pendingScamCount: countPendingScams(),
+      };
+    }
+    return attemptPopGift(target, { force: Boolean(force) });
+  }
+
+  function triggerScamNow() {
+    let triggered = 0;
+    let revertedMs = 0;
+    for (let i = 0; i < SCAM_TIMER_POOL_SIZE; i++) {
+      if (scamTimers[i].active) {
+        revertedMs += fireScamRevealForSlot(scamTimers[i]);
+        triggered += 1;
+      }
+    }
+    return {
+      triggered,
+      revertedMs,
+      pendingScamCount: countPendingScams(),
+    };
+  }
+
+  /* --------------------------------------------------------------------------
+     CORE ACTION 1: DROP FROM 3D CHRISTMAS TREE (Whole Apple, Giant, or Gift Box!)
+  -------------------------------------------------------------------------- */
+  function dropFromTree({ forceGiant = false, forceGift = false, forceApple = false, targetX = null } = {}) {
+    const roll = forceApple
+      ? rollTreeDrop({ forceGiant: false, forceGift: false, rng: () => 0.25 + Math.random() * 0.74 })
+      : rollTreeDrop({ forceGiant, forceGift });
+    if (roll.isGift) {
+      return spawnGiftFromTree({ targetX });
+    }
+
     const isGiant = Boolean(roll.isGiant);
     const variant = roll.variant || 'ruby';
 
@@ -1121,7 +2272,7 @@ export function createApplePhysics({
       evictOldestFromPool(wholePool, toEvict, bulletTime.targetApple);
     }
 
-    const slot = acquireWholeSlot();
+    const slot = acquireFromPool(wholePool);
     if (!slot) return null;
 
     // Detach hanging apple or pick canopy spawn point
@@ -1223,11 +2374,14 @@ export function createApplePhysics({
 
     emitCounts();
     return {
+      isGift: false,
       isGiant,
+      isSplit: false,
       variant,
       totalDropped,
       wholeCount: countActiveWholes(),
       halfCount: countActiveSlices(),
+      giftCount: countActiveGifts(),
     };
   }
 
@@ -1256,7 +2410,7 @@ export function createApplePhysics({
     const causticHex = VARIANT_CAUSTIC_HEX[variant] || VARIANT_CAUSTIC_HEX.ruby;
 
     for (let side = 0; side < 2; side++) {
-      const s = acquireSliceSlot();
+      const s = acquireFromPool(slicePool);
       if (!s) continue;
       const dir = side === 0 ? -1 : 1;
       spawnCounter += 1;
@@ -1511,15 +2665,15 @@ export function createApplePhysics({
 
     const { screenX, screenY } = projectToScreen(gx, gy + GIANT_RADIUS * 0.5, gz);
 
-    // End Bullet Time cleanly & restore base Giant material emissive
+    // End Bullet Time cleanly & restore base Obsidian Dark Giant material emissive
     bulletTime.active = false;
     bulletTime.targetApple = null;
     bulletTime.elapsed = 0;
     bulletTime.timeScale = 1.0;
     bulletTime.impactFlash = 0.88;
     giantGlowPulse = 0;
-    appleMaterials.giant.emissive.copy(currentTheme === 'light' ? _giantLightEmissive : _giantBaseEmissive);
-    appleMaterials.giant.emissiveIntensity = currentTheme === 'light' ? 0.16 : 0.42;
+    appleMaterials.giant.emissive.copy(_giantBaseEmissive);
+    appleMaterials.giant.emissiveIntensity = 0.42;
     shakeAmp = Math.min(0.32, shakeAmp + 0.2);
 
     if (cbComboChange) {
@@ -1542,7 +2696,7 @@ export function createApplePhysics({
     spawnSparkBurst(gx, gy, gz + 0.1, 20, '#ff3b5c', 1.8, 5.8, 0.085, false);
     emitSfx('giantShatter');
 
-    // Explode into 5–6 hefty 3D Giant Apple Wedges/Chunks (capped <= MAX_HALVES = 10, NEVER increments totalDropped!)
+    // Explode into 5-6 hefty 3D Giant Apple Wedges/Chunks (capped <= MAX_HALVES = 10, NEVER increments totalDropped!)
     const chunkCount =
       GIANT_CHUNK_MIN + (Math.random() < 0.5 ? 0 : Math.max(0, GIANT_CHUNK_MAX - GIANT_CHUNK_MIN));
     const activeSlices = countActiveSlices();
@@ -1558,7 +2712,7 @@ export function createApplePhysics({
     const landY = BAR_CONFIG.surfaceY + WEDGE_RADIUS * 0.68;
 
     for (let i = 0; i < chunkCount; i++) {
-      const s = acquireSliceSlot();
+      const s = acquireFromPool(slicePool);
       if (!s) continue;
       spawnCounter += 1;
 
@@ -1634,7 +2788,7 @@ export function createApplePhysics({
   }
 
   /* --------------------------------------------------------------------------
-     CLEAR ALL & RESET CAMERA & THEME
+     CLEAR ALL & RESET CAMERA & THEME (Obsidian Dark Only)
   -------------------------------------------------------------------------- */
   function clearAll() {
     let hadAny = false;
@@ -1650,8 +2804,8 @@ export function createApplePhysics({
       bulletTime.timeScale = 1.0;
       bulletTime.impactFlash = 0;
       giantGlowPulse = 0;
-      appleMaterials.giant.emissive.copy(currentTheme === 'light' ? _giantLightEmissive : _giantBaseEmissive);
-      appleMaterials.giant.emissiveIntensity = currentTheme === 'light' ? 0.16 : 0.42;
+      appleMaterials.giant.emissive.copy(_giantBaseEmissive);
+      appleMaterials.giant.emissiveIntensity = 0.42;
       if (cbComboChange) {
         cbComboChange({
           active: false,
@@ -1682,6 +2836,14 @@ export function createApplePhysics({
         hadAny = true;
       }
     }
+    for (let i = 0; i < GIFT_POOL_SIZE; i++) {
+      const g = giftPool[i];
+      if (g.active && !g.retiring) {
+        g.retiring = true;
+        g.retireAge = 0;
+        hadAny = true;
+      }
+    }
 
     if (hadAny) {
       emitSfx('clearChord');
@@ -1697,104 +2859,8 @@ export function createApplePhysics({
     parallaxTargetY = 0;
   }
 
-  function setTheme(themeName) {
-    const isLight = themeName === 'light';
-    currentTheme = isLight ? 'light' : 'dark';
-
-    if (isLight) {
-      // Rich saturated jewel glass against bright #f5f5f7 Gallery Alabaster (no pale pastel washout)
-      appleMaterials.ruby.color.setHex(0xe61945);
-      appleMaterials.ruby.transmission = 0.20;
-      appleMaterials.ruby.attenuationColor.setHex(0x990024);
-      appleMaterials.ruby.attenuationDistance = 0.42;
-      appleMaterials.ruby.roughness = 0.07;
-      appleMaterials.ruby.emissiveIntensity = 0.08;
-      appleMaterials.ruby.envMapIntensity = 1.38;
-
-      appleMaterials.silver.color.setHex(0x8dbce8);
-      appleMaterials.silver.transmission = 0.24;
-      appleMaterials.silver.attenuationColor.setHex(0x4c88c4);
-      appleMaterials.silver.attenuationDistance = 0.45;
-      appleMaterials.silver.metalness = 0.28;
-      appleMaterials.silver.roughness = 0.06;
-      appleMaterials.silver.emissiveIntensity = 0.04;
-      appleMaterials.silver.envMapIntensity = 1.38;
-
-      appleMaterials.jade.color.setHex(0x16b34a);
-      appleMaterials.jade.transmission = 0.22;
-      appleMaterials.jade.attenuationColor.setHex(0x075c24);
-      appleMaterials.jade.attenuationDistance = 0.42;
-      appleMaterials.jade.roughness = 0.08;
-      appleMaterials.jade.emissiveIntensity = 0.08;
-      appleMaterials.jade.envMapIntensity = 1.35;
-
-      appleMaterials.giant.color.setHex(0xe81e48);
-      appleMaterials.giant.transmission = 0.18;
-      appleMaterials.giant.attenuationColor.setHex(0xd97706);
-      appleMaterials.giant.attenuationDistance = 0.42;
-      appleMaterials.giant.roughness = 0.06;
-      appleMaterials.giant.emissive.copy(_giantLightEmissive);
-      appleMaterials.giant.emissiveIntensity = 0.16;
-      appleMaterials.giant.envMapIntensity = 1.55;
-
-      leafMat.color.setHex(0x1db954);
-      leafMat.transmission = 0.20;
-      leafMat.emissiveIntensity = 0.08;
-      stemMat.color.setHex(0x7c8492);
-      stemMat.envMapIntensity = 1.15;
-      fleshMat.color.setHex(0xfff8eb);
-      fleshMat.emissiveIntensity = 0.02;
-
-      bladeUniforms.uIntensity.value = 0.88;
-      sparkUniforms.uOpacityScale.value = 0.82;
-    } else {
-      // Luminous Obsidian Pro Studio Dark glass calibration
-      appleMaterials.ruby.color.setHex(0xff375f);
-      appleMaterials.ruby.transmission = 0.44;
-      appleMaterials.ruby.attenuationColor.setHex(0xc2002f);
-      appleMaterials.ruby.attenuationDistance = 0.72;
-      appleMaterials.ruby.roughness = 0.06;
-      appleMaterials.ruby.emissiveIntensity = 0.32;
-      appleMaterials.ruby.envMapIntensity = 1.75;
-
-      appleMaterials.silver.color.setHex(0xd8eeff);
-      appleMaterials.silver.transmission = 0.50;
-      appleMaterials.silver.attenuationColor.setHex(0x7cb8e8);
-      appleMaterials.silver.attenuationDistance = 1.10;
-      appleMaterials.silver.metalness = 0.16;
-      appleMaterials.silver.roughness = 0.05;
-      appleMaterials.silver.emissiveIntensity = 0.24;
-      appleMaterials.silver.envMapIntensity = 1.90;
-
-      appleMaterials.jade.color.setHex(0x30d158);
-      appleMaterials.jade.transmission = 0.46;
-      appleMaterials.jade.attenuationColor.setHex(0x0b6e2c);
-      appleMaterials.jade.attenuationDistance = 0.85;
-      appleMaterials.jade.roughness = 0.07;
-      appleMaterials.jade.emissiveIntensity = 0.30;
-      appleMaterials.jade.envMapIntensity = 1.70;
-
-      appleMaterials.giant.color.setHex(0xff3b5c);
-      appleMaterials.giant.transmission = 0.38;
-      appleMaterials.giant.attenuationColor.setHex(0xff9f0a);
-      appleMaterials.giant.attenuationDistance = 0.95;
-      appleMaterials.giant.roughness = 0.05;
-      appleMaterials.giant.emissive.copy(_giantBaseEmissive);
-      appleMaterials.giant.emissiveIntensity = 0.42;
-      appleMaterials.giant.envMapIntensity = 2.05;
-
-      leafMat.color.setHex(0x34e06e);
-      leafMat.transmission = 0.38;
-      leafMat.emissiveIntensity = 0.28;
-      stemMat.color.setHex(0xaab4c2);
-      stemMat.envMapIntensity = 1.35;
-      fleshMat.color.setHex(0xffffff);
-      fleshMat.emissiveIntensity = 0.18;
-
-      bladeUniforms.uIntensity.value = 1.05;
-      sparkUniforms.uOpacityScale.value = 1.0;
-    }
-  }
+  // Locked to Obsidian Dark Pro Studio materials only (kept as safe no-op for compatibility)
+  function setTheme() {}
 
   /* --------------------------------------------------------------------------
      POINTER INTERACTION, MULTI-TOUCH PINCH, DIRECT MANIPULATION & BLADE TRAIL
@@ -1822,9 +2888,13 @@ export function createApplePhysics({
   let dragVelY = 0;
   let dragLastMoveMs = 0;
 
-  // Orbit tracking
+  // Orbit + fast gift-slash detection tracking
   let orbitLastX = 0;
   let orbitLastY = 0;
+  let orbitLastMoveMs = 0;
+  let giftSwipePrevValid = false;
+  let giftSwipePrevX = 0;
+  let giftSwipePrevY = 0;
 
   // Pinch tracking
   let pinchStartDist = 1;
@@ -1886,6 +2956,22 @@ export function createApplePhysics({
     let bestDistSq = Infinity;
     const ray = _raycaster.ray;
 
+    // Check 3D Christmas Gift Boxes first/equally with generous click area (including bow)
+    for (let i = 0; i < GIFT_POOL_SIZE; i++) {
+      const b = giftPool[i];
+      if (!b.active || b.retiring) continue;
+      _tmpVecA.set(b.x, b.y + 0.03, b.z);
+      const hitR = b.radius + extraRadius + 0.07;
+      const dSq = ray.distanceSqToPoint(_tmpVecA);
+      if (dSq <= hitR * hitR) {
+        const camDistSq = _tmpVecA.distanceToSquared(camera.position);
+        if (camDistSq < bestDistSq) {
+          bestDistSq = camDistSq;
+          best = b;
+        }
+      }
+    }
+
     for (let i = 0; i < WHOLE_POOL_SIZE; i++) {
       const b = wholePool[i];
       if (!b.active || b.retiring) continue;
@@ -1900,6 +2986,7 @@ export function createApplePhysics({
         }
       }
     }
+
     for (let i = 0; i < SLICE_POOL_SIZE; i++) {
       const b = slicePool[i];
       if (!b.active || b.retiring) continue;
@@ -1947,12 +3034,55 @@ export function createApplePhysics({
     return dx * dx + dy * dy;
   }
 
+  /**
+   * Checks whether a 2D swipe segment (ax, ay) -> (bx, by) on z = 0 slices across
+   * any active 3D Christmas Gift Box (airborne or resting).
+   */
+  function checkGiftSliceSegment(ax, ay, bx, by, nowMs) {
+    const segDx = bx - ax;
+    const segDy = by - ay;
+    const segLen = Math.hypot(segDx, segDy);
+    if (segLen < 0.03) return false;
+
+    const angle = Math.atan2(segDy, segDx);
+    let slicedAny = false;
+
+    for (let i = 0; i < GIFT_POOL_SIZE; i++) {
+      const g = giftPool[i];
+      if (!g.active || g.retiring) continue;
+      if (nowMs - g.lastSliceAttemptMs < GIFT_SLICE_COOLDOWN_MS) continue;
+
+      const hitR = g.radius * 1.42;
+      const dSq = segmentDistSqToPoint2D(ax, ay, bx, by, g.x, g.y + 0.03);
+      if (dSq <= hitR * hitR) {
+        g.lastSliceAttemptMs = nowMs;
+        spawnSlashArc(g.x, g.y + 0.03, g.z + g.radius + 0.14, angle, '#ffd60a', 0.92);
+        attemptPopGift(g, { force: false });
+        slicedAny = true;
+      }
+    }
+    return slicedAny;
+  }
+
   function processBladeSwipe(clientX, clientY, nowMs) {
     if (!setRayFromClient(clientX, clientY)) return;
 
     // Project onto blade plane z = 0.40 for crisp ribbon visuals
     if (_raycaster.ray.intersectPlane(_bladePlane, _tmpVecB)) {
       pushTrailPoint(_tmpVecB.x, _tmpVecB.y, 0.42);
+    }
+
+    // Also allow slicing across any active 3D Christmas Gift Box during blade swipe!
+    if (countActiveGifts() > 0) {
+      _giftPlane.set(_planeNormal, 0);
+      if (_raycaster.ray.intersectPlane(_giftPlane, _tmpVecD)) {
+        if (giftSwipePrevValid) {
+          checkGiftSliceSegment(giftSwipePrevX, giftSwipePrevY, _tmpVecD.x, _tmpVecD.y, nowMs);
+        }
+        giftSwipePrevValid = true;
+        giftSwipePrevX = _tmpVecD.x;
+        giftSwipePrevY = _tmpVecD.y;
+      }
     }
 
     const giant = findSliceableGiant(false);
@@ -2048,6 +3178,7 @@ export function createApplePhysics({
     }
     draggedBody = null;
     bladePrevValid = false;
+    giftSwipePrevValid = false;
     mode = 'idle';
     primaryPointerId = -1;
     setCursor('');
@@ -2078,6 +3209,7 @@ export function createApplePhysics({
 
     if (!setRayFromClient(e.clientX, e.clientY)) return;
     primaryPointerId = e.pointerId;
+    giftSwipePrevValid = false;
 
     const sliceableGiant = findSliceableGiant(false);
 
@@ -2123,7 +3255,7 @@ export function createApplePhysics({
       return;
     }
 
-    // PRIORITY 2: 3D Apple Tree Tap / Long-Press Charge
+    // PRIORITY 2: 3D Christmas Apple Tree Tap / Long-Press Charge
     if (hitTestTree()) {
       mode = 'tree';
       treePressStartMs = nowMs;
@@ -2134,10 +3266,9 @@ export function createApplePhysics({
       return;
     }
 
-    // PRIORITY 3: 3D Apple / Slice 1:1 Drag + Quick-Tap Split + Flick
+    // PRIORITY 3: 3D Gift Box / Apple / Slice 1:1 Drag + Quick-Tap Pop/Split + Flick
     const hitBody = hitTestBodyByRay(e.pointerType === 'touch' ? 0.14 : 0.08);
     if (hitBody) {
-      // If user grabs a freshly landed Giant Apple and swipes fast, or regular drag:
       mode = 'drag';
       draggedBody = hitBody;
       dragStartMs = nowMs;
@@ -2171,10 +3302,17 @@ export function createApplePhysics({
       return;
     }
 
-    // PRIORITY 4: Empty space gentle bounded 3D orbit
+    // PRIORITY 4: Empty space gentle bounded 3D orbit (also supports fast swipe-slicing across gifts!)
     mode = 'orbit';
     orbitLastX = e.clientX;
     orbitLastY = e.clientY;
+    orbitLastMoveMs = nowMs;
+    _giftPlane.set(_planeNormal, 0);
+    if (_raycaster.ray.intersectPlane(_giftPlane, _tmpVecD)) {
+      giftSwipePrevValid = true;
+      giftSwipePrevX = _tmpVecD.x;
+      giftSwipePrevY = _tmpVecD.y;
+    }
   }
 
   function onPointerMove(e) {
@@ -2194,10 +3332,13 @@ export function createApplePhysics({
       } else if (setRayFromClient(e.clientX, e.clientY)) {
         if (hitTestTree()) {
           setCursor('pointer');
-        } else if (hitTestBodyByRay(0.06)) {
-          setCursor('grab');
         } else {
-          setCursor('');
+          const hovered = hitTestBodyByRay(0.06);
+          if (hovered) {
+            setCursor(hovered.kind === 'gift' ? 'pointer' : 'grab');
+          } else {
+            setCursor('');
+          }
         }
       }
     }
@@ -2273,8 +3414,40 @@ export function createApplePhysics({
     if (mode === 'orbit') {
       const dx = e.clientX - orbitLastX;
       const dy = e.clientY - orbitLastY;
+      const dtSec = Math.max(0.004, (nowMs - orbitLastMoveMs) * 0.001);
+      const pxSpeed = Math.hypot(dx, dy) / dtSec;
       orbitLastX = e.clientX;
       orbitLastY = e.clientY;
+      orbitLastMoveMs = nowMs;
+
+      // Fast swipe starting in open air across a 3D Christmas Gift Box slices it open!
+      if (countActiveGifts() > 0 && setRayFromClient(e.clientX, e.clientY)) {
+        _giftPlane.set(_planeNormal, 0);
+        if (_raycaster.ray.intersectPlane(_giftPlane, _tmpVecD)) {
+          if (giftSwipePrevValid && pxSpeed > 320) {
+            const sliced = checkGiftSliceSegment(
+              giftSwipePrevX,
+              giftSwipePrevY,
+              _tmpVecD.x,
+              _tmpVecD.y,
+              nowMs
+            );
+            if (sliced) {
+              bladeUniforms.uOuterColor.value.set('#ffd60a');
+              if (_raycaster.ray.intersectPlane(_bladePlane, _tmpVecB)) {
+                pushTrailPoint(_tmpVecB.x, _tmpVecB.y, 0.42);
+              }
+              giftSwipePrevX = _tmpVecD.x;
+              giftSwipePrevY = _tmpVecD.y;
+              return;
+            }
+          }
+          giftSwipePrevValid = true;
+          giftSwipePrevX = _tmpVecD.x;
+          giftSwipePrevY = _tmpVecD.y;
+        }
+      }
+
       const clamped = clampOrbit(yawTarget - dx * 0.0042, pitchTarget + dy * 0.0036);
       yawTarget = clamped.yaw;
       pitchTarget = clamped.pitch;
@@ -2307,32 +3480,54 @@ export function createApplePhysics({
     } else if (mode === 'drag' && draggedBody && draggedBody.active && !draggedBody.retiring) {
       const b = draggedBody;
       const elapsedMs = nowMs - dragStartMs;
-      const isQuickTap = !isCancel && dragMovedDist < TAP_MAX_PX && elapsedMs < TAP_MAX_MS;
 
-      if (isQuickTap && b.kind === 'whole' && !b.isGiant && (b.grounded || b.y <= BAR_CONFIG.surfaceY + b.radius + 0.35)) {
-        if (Math.random() < TAP_SPLIT_CHANCE) {
-          splitRegularApple(b);
+      if (b.kind === 'gift') {
+        const isGiftTap = !isCancel && dragMovedDist < GIFT_TAP_MAX_PX && elapsedMs < GIFT_TAP_MAX_MS;
+        if (isGiftTap) {
+          // Clicking/tapping a 3D Christmas Gift Box (airborne OR resting) rolls pop chance!
+          attemptPopGift(b, { force: false });
         } else {
-          // Cute tactile hop on non-splitting quick tap
-          b.vy = 2.65;
-          b.vx = (Math.random() - 0.5) * 0.7;
-          b.omegaZ = (Math.random() < 0.5 ? 1 : -1) * 3.8;
-          b.squashVel = -1.6;
-          emitSfx('glassBounce', { intensity: 0.35, isGiant: false });
+          // 1:1 Velocity-handoff flick for gift boxes
+          const staleMs = nowMs - dragLastMoveMs;
+          const decay = staleMs > 90 ? 0.2 : 1.0;
+          b.vx = clamp(dragVelX * decay, -13.5, 13.5);
+          b.vy = clamp(dragVelY * decay, -11.0, 13.5);
+          b.omegaZ = clamp(-b.vx * 1.15, -11, 11);
+          b.omegaY = clamp((Math.random() - 0.5) * 3.0 + b.vx * 0.35, -7, 7);
         }
       } else {
-        // Velocity-handoff flick (decay velocity if pointer paused before release)
-        const staleMs = nowMs - dragLastMoveMs;
-        const decay = staleMs > 90 ? 0.2 : 1.0;
-        b.vx = clamp(dragVelX * decay, -13.5, 13.5);
-        b.vy = clamp(dragVelY * decay, -11.0, 13.5);
-        b.omegaZ = clamp(-b.vx * 1.45, -14, 14);
-        b.omegaY = clamp((Math.random() - 0.5) * 3.5 + b.vx * 0.4, -8, 8);
+        const isQuickTap = !isCancel && dragMovedDist < TAP_MAX_PX && elapsedMs < TAP_MAX_MS;
+        if (
+          isQuickTap &&
+          b.kind === 'whole' &&
+          !b.isGiant &&
+          (b.grounded || b.y <= BAR_CONFIG.surfaceY + b.radius + 0.35)
+        ) {
+          if (Math.random() < TAP_SPLIT_CHANCE) {
+            splitRegularApple(b);
+          } else {
+            // Cute tactile hop on non-splitting quick tap
+            b.vy = 2.65;
+            b.vx = (Math.random() - 0.5) * 0.7;
+            b.omegaZ = (Math.random() < 0.5 ? 1 : -1) * 3.8;
+            b.squashVel = -1.6;
+            emitSfx('glassBounce', { intensity: 0.35, isGiant: false });
+          }
+        } else {
+          // Velocity-handoff flick (decay velocity if pointer paused before release)
+          const staleMs = nowMs - dragLastMoveMs;
+          const decay = staleMs > 90 ? 0.2 : 1.0;
+          b.vx = clamp(dragVelX * decay, -13.5, 13.5);
+          b.vy = clamp(dragVelY * decay, -11.0, 13.5);
+          b.omegaZ = clamp(-b.vx * 1.45, -14, 14);
+          b.omegaY = clamp((Math.random() - 0.5) * 3.5 + b.vx * 0.4, -8, 8);
+        }
       }
     }
 
     draggedBody = null;
     bladePrevValid = false;
+    giftSwipePrevValid = false;
     mode = 'idle';
     primaryPointerId = -1;
     setCursor('');
@@ -2356,7 +3551,7 @@ export function createApplePhysics({
   }
 
   /* --------------------------------------------------------------------------
-     HOT-LOOP PHYSICS, COLLISIONS, EFFECTS & CAMERA UPDATE (ZERO ALLOCATIONS!)
+     HOT-LOOP PHYSICS, COLLISIONS, GIFT/CONFETTI/FIREWORK FX & CAMERA (0 ALLOCS!)
   -------------------------------------------------------------------------- */
   function updateBodyPhysics(b, simDt, barBounceY, nowMs) {
     if (b === draggedBody) {
@@ -2382,7 +3577,7 @@ export function createApplePhysics({
       b.z += b.vz * simDt;
     }
 
-    // Soft elastic Z-channel confinement so apples nestle richly in 3D [-0.14, 0.14]
+    // Soft elastic Z-channel confinement so apples & gifts nestle richly in 3D [-0.14, 0.14]
     if (!b.useHeroArcGravity || b.hasLandedOnce) {
       if (b.z > Z_LIMIT) {
         b.z = Z_LIMIT;
@@ -2408,7 +3603,7 @@ export function createApplePhysics({
       b.vx = -Math.abs(b.vx) * 0.45;
     }
 
-    // Bar-top vs Studio Floor collision (tight sculpted contact height so apples sit flush on the glass bar)
+    // Bar-top vs Studio Floor collision (tight sculpted contact height so apples & gifts sit flush)
     const barMinX = BAR_CONFIG.barLeftX + b.radius * 0.52;
     const barMaxX = BAR_CONFIG.barRightX - b.radius * 0.52;
     const overBar = b.x >= BAR_CONFIG.barLeftX - 0.04 && b.x <= BAR_CONFIG.barRightX + 0.04;
@@ -2421,16 +3616,15 @@ export function createApplePhysics({
     let onBar = false;
 
     if (overBar && b.y <= barTopY && b.y >= BAR_CONFIG.centerY - 0.1) {
-      // Resting / bouncing on top of the 3D Liquid Glass progress bar
       if (b.vy < 0) {
         impactSpeed = -b.vy;
-        const rest = b.isGiant ? 0.34 : b.kind === 'slice' ? 0.36 : 0.42;
+        const rest = b.isGiant ? 0.34 : b.kind === 'gift' ? 0.32 : b.kind === 'slice' ? 0.36 : 0.42;
         if (impactSpeed > 0.72) {
           b.vy = impactSpeed * rest;
-          b.vx *= 0.84;
+          b.vx *= b.kind === 'gift' ? 0.72 : 0.84;
         } else {
           b.vy = 0;
-          b.vx *= Math.max(0, 1 - 7.5 * simDt);
+          b.vx *= Math.max(0, 1 - (b.kind === 'gift' ? 9.5 : 7.5) * simDt);
         }
         hitSurface = true;
       }
@@ -2438,7 +3632,7 @@ export function createApplePhysics({
       b.grounded = true;
       onBar = true;
 
-      // Gentle end-cap corral so slow-rolling apples don't spill off the rounded ends
+      // Gentle end-cap corral so slow-rolling items don't spill off the rounded ends
       if (b.x < barMinX && Math.abs(b.vx) < 2.8) {
         b.x = barMinX;
         b.vx = Math.abs(b.vx) * 0.35 + 0.15;
@@ -2447,15 +3641,14 @@ export function createApplePhysics({
         b.vx = -Math.abs(b.vx) * 0.35 - 0.15;
       }
     } else if (b.y <= floorTopY) {
-      // Studio floor bounce if flicked off the bar
       if (b.vy < 0) {
         impactSpeed = -b.vy;
         if (impactSpeed > 0.72) {
-          b.vy = impactSpeed * 0.38;
-          b.vx *= 0.82;
+          b.vy = impactSpeed * 0.36;
+          b.vx *= 0.80;
         } else {
           b.vy = 0;
-          b.vx *= Math.max(0, 1 - 8.0 * simDt);
+          b.vx *= Math.max(0, 1 - 8.5 * simDt);
         }
         hitSurface = true;
       }
@@ -2473,15 +3666,22 @@ export function createApplePhysics({
       }
 
       const normIntensity = clamp(impactSpeed / 8.0, 0.15, 1.0);
-      b.squashVel -= clamp(impactSpeed * 0.52, 0.35, 2.3);
-      b.omegaZ = clamp(b.omegaZ * 0.55 - b.vx * 1.1, -12, 12);
+      b.squashVel -= clamp(impactSpeed * (b.kind === 'gift' ? 0.46 : 0.52), 0.35, 2.3);
+      b.omegaZ = clamp(b.omegaZ * 0.55 - b.vx * (b.kind === 'gift' ? 0.65 : 1.1), -12, 12);
 
       if (onBar && stage3D) {
-        const barStrength = b.isGiant ? clamp(normIntensity * 2.4, 0.9, 2.5) : normIntensity * 0.85;
+        const barStrength = b.isGiant
+          ? clamp(normIntensity * 2.4, 0.9, 2.5)
+          : b.kind === 'gift'
+            ? normIntensity * 0.95
+            : normIntensity * 0.85;
         stage3D.impulseBar(barStrength, b.x, VARIANT_WAVE_HEX[b.variant] || '#5ac8fa');
       }
 
-      if (b.isGiant && normIntensity > 0.35) {
+      if (b.kind === 'gift' && normIntensity > 0.3) {
+        b.lidLiftVel = Math.max(b.lidLiftVel, normIntensity * 1.4);
+        spawnSparkBurst(b.x, b.y - contactH * 0.7, b.z + 0.08, 6, '#ffd60a', 0.8, 2.2, 0.052, false);
+      } else if (b.isGiant && normIntensity > 0.35) {
         shakeAmp = Math.min(0.16, shakeAmp + normIntensity * 0.1);
         spawnSparkBurst(b.x, b.y - b.radius * 0.7, b.z + 0.1, 16, '#ffd60a', 1.4, 4.2, 0.08, false);
       }
@@ -2496,13 +3696,28 @@ export function createApplePhysics({
       b.timeSinceLanded += simDt;
     }
 
-    // 3D Spin integration + rolling friction + upright gentle settle
+    // 3D Spin integration + rolling friction + upright settle
     if (!b.grounded) {
       b.rx += b.omegaX * simDt;
       b.ry += b.omegaY * simDt;
       b.rz += b.omegaZ * simDt;
+    } else if (b.kind === 'gift') {
+      // Gift box quickly settles flat on its base so the bow stands proud & upright!
+      b.omegaX *= Math.max(0, 1 - 9.0 * simDt);
+      b.omegaY *= Math.max(0, 1 - 6.5 * simDt);
+      b.omegaZ *= Math.max(0, 1 - 9.0 * simDt);
+      b.rx = (((b.rx + Math.PI) % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2) - Math.PI;
+      b.rz = (((b.rz + Math.PI) % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2) - Math.PI;
+      b.rx *= Math.max(0, 1 - 8.5 * simDt);
+      b.rz *= Math.max(0, 1 - 8.5 * simDt);
+      b.ry += b.omegaY * simDt;
+
+      if (Math.abs(b.vx) < 0.04) b.vx = 0;
+      if (Math.abs(b.omegaX) < 0.05) b.omegaX = 0;
+      if (Math.abs(b.omegaY) < 0.05) b.omegaY = 0;
+      if (Math.abs(b.omegaZ) < 0.05) b.omegaZ = 0;
     } else {
-      // Natural rolling coupled to horizontal velocity
+      // Natural rolling coupled to horizontal velocity for apples & slices
       const targetOmegaZ = -b.vx / Math.max(0.1, b.radius);
       b.omegaZ += (targetOmegaZ - b.omegaZ) * Math.min(1, simDt * 8.0);
       b.omegaX *= Math.max(0, 1 - 6.5 * simDt);
@@ -2514,8 +3729,7 @@ export function createApplePhysics({
       // Gentle upright relaxation for whole apples at rest so leaf & stem look charming
       if (b.kind === 'whole' && Math.abs(b.vx) < 0.25 && Math.abs(b.omegaZ) < 0.6) {
         b.rx *= Math.max(0, 1 - 2.6 * simDt);
-        // Relax rz softly toward nearest gentle tilt (-0.25..0.25)
-        const wrappedRz = ((b.rz + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI;
+        const wrappedRz = (((b.rz + Math.PI) % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2) - Math.PI;
         b.rz = wrappedRz * Math.max(0, 1 - 2.2 * simDt);
       }
 
@@ -2574,7 +3788,8 @@ export function createApplePhysics({
           const dx = b.x - a.x;
           const dy = b.y - a.y;
           const dz = (b.z - a.z) * 0.72; // Slight Z-nesting softness for plush 3D piles
-          const minDist = (a.radius + b.radius) * 0.90;
+          const sepFactor = a.kind === 'gift' || b.kind === 'gift' ? 0.96 : 0.90;
+          const minDist = (a.radius + b.radius) * sepFactor;
           const distSq = dx * dx + dy * dy + dz * dz;
 
           if (distSq >= minDist * minDist || distSq < 1e-8) continue;
@@ -2617,7 +3832,7 @@ export function createApplePhysics({
             const velAlongNormal = rvx * nx + rvy * ny + rvz * nz;
 
             if (velAlongNormal < 0) {
-              const e = Math.abs(velAlongNormal) > 0.65 ? 0.36 : 0.08;
+              const e = Math.abs(velAlongNormal) > 0.65 ? 0.34 : 0.08;
               const jImp = (-(1 + e) * velAlongNormal) / invSum;
               a.vx -= jImp * nx * invMassA;
               a.vy -= jImp * ny * invMassA;
@@ -2631,8 +3846,8 @@ export function createApplePhysics({
               const ty = nx;
               const vt = rvx * tx + rvy * ty;
               const spinKick = clamp(vt * 0.6, -4.0, 4.0);
-              a.omegaZ += spinKick * 0.35;
-              b.omegaZ -= spinKick * 0.35;
+              if (a.kind !== 'gift') a.omegaZ += spinKick * 0.35;
+              if (b.kind !== 'gift') b.omegaZ -= spinKick * 0.35;
             }
           }
         }
@@ -2641,7 +3856,7 @@ export function createApplePhysics({
   }
 
   function syncBodyVisuals(b, realDt, nowSec, barBounceY) {
-    // Hit recoil spring (runs in real time for razor-sharp Bullet-Time slicing feel!)
+    // Hit recoil spring (runs in real time for razor-sharp Bullet-Time & gift rattle feel!)
     b.hitVelX += (-280.0 * b.hitOffsetX - 20.0 * b.hitVelX) * realDt;
     b.hitVelY += (-280.0 * b.hitOffsetY - 20.0 * b.hitVelY) * realDt;
     b.hitOffsetX = clamp(b.hitOffsetX + b.hitVelX * realDt, -0.22, 0.22);
@@ -2664,7 +3879,29 @@ export function createApplePhysics({
 
     b.root.position.set(b.x + b.hitOffsetX, b.y + b.hitOffsetY, b.z);
     b.root.scale.set(baseS * sxz, baseS * sy, baseS * sxz);
-    b.spinGroup.rotation.set(b.rx, b.ry, b.rz);
+
+    if (b.kind === 'gift') {
+      // Cute wiggle + lid lift spring when gift resists opening!
+      b.wiggleVel += (-260.0 * b.wiggleAngle - 16.0 * b.wiggleVel) * realDt;
+      b.wiggleAngle = clamp(b.wiggleAngle + b.wiggleVel * realDt, -0.45, 0.45);
+
+      b.lidLiftVel += (-240.0 * b.lidLiftY - 14.0 * b.lidLiftVel) * realDt;
+      b.lidLiftY += b.lidLiftVel * realDt;
+      if (b.lidLiftY < 0) {
+        b.lidLiftY = 0;
+        if (b.lidLiftVel < 0) b.lidLiftVel = -b.lidLiftVel * 0.28;
+      }
+      b.lidLiftY = Math.min(0.14, b.lidLiftY);
+
+      b.lidTiltVel += (-220.0 * b.lidTiltZ - 15.0 * b.lidTiltVel) * realDt;
+      b.lidTiltZ = clamp(b.lidTiltZ + b.lidTiltVel * realDt, -0.34, 0.34);
+
+      b.spinGroup.rotation.set(b.rx, b.ry, b.rz + b.wiggleAngle);
+      b.lidGroup.position.set(0, b.lidLiftY, 0);
+      b.lidGroup.rotation.set(0, 0, b.lidTiltZ);
+    } else {
+      b.spinGroup.rotation.set(b.rx, b.ry, b.rz);
+    }
 
     // Sync Giant Apple Golden Halo Ring
     if (b.isGiant && b.haloIndex >= 0) {
@@ -2674,27 +3911,256 @@ export function createApplePhysics({
       h.holder.scale.setScalar(retireScale * pulse);
       h.ringA.rotation.set(0.55 + Math.sin(nowSec * 1.7) * 0.2, nowSec * 1.4, 0.2);
       h.ringB.rotation.set(-0.65, -nowSec * 1.1, nowSec * 0.45);
-      const themeFade = currentTheme === 'light' ? 0.46 : 0.76;
-      h.ringMat.opacity = clamp((0.52 + giantGlowPulse * 0.22) * themeFade * retireScale, 0, 1);
-      h.outerMat.opacity = clamp((0.28 + giantGlowPulse * 0.18) * themeFade * retireScale, 0, 1);
-      h.coronaMat.opacity = clamp((0.24 + giantGlowPulse * 0.16) * themeFade * retireScale, 0, 1);
+      h.ringMat.opacity = clamp((0.52 + giantGlowPulse * 0.22) * 0.76 * retireScale, 0, 1);
+      h.outerMat.opacity = clamp((0.28 + giantGlowPulse * 0.18) * 0.76 * retireScale, 0, 1);
+      h.coronaMat.opacity = clamp((0.24 + giantGlowPulse * 0.16) * 0.76 * retireScale, 0, 1);
     }
 
-    // Sync Soft Glowing 3D Caustic Light Disc right onto top of 3D Progress Bar beneath each apple!
+    // Sync Soft Glowing 3D Caustic Light Disc right onto top of 3D Progress Bar beneath each apple/gift!
     const overBar = b.x >= BAR_CONFIG.barLeftX + 0.04 && b.x <= BAR_CONFIG.barRightX - 0.04;
     const heightAboveBar = b.y - contactHalfHeight(b) - (BAR_CONFIG.surfaceY + barBounceY);
     if (overBar && heightAboveBar > -0.15 && heightAboveBar < 2.2) {
       const prox = clamp(1.0 - Math.max(0, heightAboveBar) / 2.2, 0, 1);
       const proxCurve = prox * prox;
-      const discScale = (b.radius * 2.45) * (0.9 + (1 - prox) * 0.75) * retireScale;
-      const discDepth = Math.min(0.46 * retireScale, discScale * 0.56);
-      const themeGain = currentTheme === 'light' ? 0.48 : 0.78;
+      const radiusMul = b.kind === 'gift' ? 2.85 : 2.45;
+      const discScale = b.radius * radiusMul * (0.9 + (1 - prox) * 0.75) * retireScale;
+      const discDepth = Math.min(0.48 * retireScale, discScale * 0.56);
+      const causticGain = b.kind === 'gift' ? 0.86 : 0.78;
       b.causticMesh.visible = true;
-      b.causticMesh.position.set(b.x, BAR_CONFIG.surfaceY + barBounceY + 0.014, clamp(b.z * 0.6, -0.09, 0.09));
+      b.causticMesh.position.set(
+        b.x,
+        BAR_CONFIG.surfaceY + barBounceY + 0.014,
+        clamp(b.z * 0.6, -0.09, 0.09)
+      );
       b.causticMesh.scale.set(discScale, 1.0, discDepth);
-      b.causticMat.opacity = clamp(proxCurve * themeGain * retireScale, 0, 0.85);
+      b.causticMat.opacity = clamp(proxCurve * causticGain * retireScale, 0, 0.88);
     } else {
       b.causticMesh.visible = false;
+    }
+  }
+
+  function updatePoppedLids(realDt) {
+    for (let i = 0; i < POPPED_LID_POOL_SIZE; i++) {
+      const lid = poppedLidPool[i];
+      if (!lid.active) continue;
+      lid.age += realDt;
+      const u = lid.age / lid.duration;
+      if (u >= 1.0) {
+        lid.active = false;
+        lid.holder.visible = false;
+        continue;
+      }
+      lid.vy += GRAVITY * 0.78 * realDt;
+      lid.x += lid.vx * realDt;
+      lid.y += lid.vy * realDt;
+      lid.z += lid.vz * realDt;
+      lid.rx += lid.omegaX * realDt;
+      lid.ry += lid.omegaY * realDt;
+      lid.rz += lid.omegaZ * realDt;
+
+      // Shrink smoothly over the final 45% of its tumble
+      const fadeStart = 0.55;
+      const fadeU = u > fadeStart ? (u - fadeStart) / (1 - fadeStart) : 0;
+      const sc = GIFT_VISUAL_SCALE * Math.max(0.001, 1.0 - fadeU * fadeU);
+      lid.holder.position.set(lid.x, lid.y, lid.z);
+      lid.holder.rotation.set(lid.rx, lid.ry, lid.rz);
+      lid.holder.scale.setScalar(sc);
+    }
+  }
+
+  function updateConfetti(realDt) {
+    if (activeConfettiCount <= 0) {
+      if (confettiInstancedMesh.visible) confettiInstancedMesh.visible = false;
+      return;
+    }
+
+    let matrixDirty = false;
+    for (let i = 0; i < CONFETTI_POOL_SIZE; i++) {
+      if (!confettiActive[i]) continue;
+      matrixDirty = true;
+
+      confettiAge[i] += realDt;
+      const u = confettiAge[i] / confettiLife[i];
+      if (u >= 1.0) {
+        confettiActive[i] = 0;
+        activeConfettiCount = Math.max(0, activeConfettiCount - 1);
+        confettiInstancedMesh.setMatrixAt(i, _zeroMat4);
+        continue;
+      }
+
+      // Realistic confetti aerodynamics: strong drag + gentle floating descent + fluttering sway!
+      const dragFactor = Math.exp(-confettiDrag[i] * realDt);
+      confettiVx[i] *= dragFactor;
+      confettiVz[i] *= dragFactor;
+      confettiVy[i] = confettiVy[i] * Math.exp(-1.35 * realDt) - 3.6 * realDt;
+      if (confettiVy[i] < -1.55) confettiVy[i] = -1.55;
+
+      const phase = confettiAge[i] * confettiFlutterFreq[i] + confettiFlutterPhase[i];
+      const flutterX = Math.sin(phase) * confettiFlutterAmp[i];
+      const flutterZ = Math.cos(phase * 0.82) * confettiFlutterAmp[i] * 0.55;
+
+      confettiX[i] += (confettiVx[i] + flutterX) * realDt;
+      confettiY[i] += confettiVy[i] * realDt;
+      confettiZ[i] += (confettiVz[i] + flutterZ) * realDt;
+
+      const spinDecay = Math.exp(-0.55 * realDt);
+      confettiOx[i] *= spinDecay;
+      confettiOy[i] *= spinDecay;
+      confettiOz[i] *= spinDecay;
+      confettiRx[i] += confettiOx[i] * realDt;
+      confettiRy[i] += confettiOy[i] * realDt;
+      confettiRz[i] += confettiOz[i] * realDt;
+
+      // Smooth fade-scale out during final 22% of lifetime
+      const fadeOut = u > 0.78 ? clamp(1.0 - (u - 0.78) / 0.22, 0.001, 1.0) : 1.0;
+      const sc = confettiScaleArr[i] * fadeOut;
+
+      _confettiPos.set(confettiX[i], confettiY[i], confettiZ[i]);
+      _confettiEuler.set(confettiRx[i], confettiRy[i], confettiRz[i]);
+      _confettiQuat.setFromEuler(_confettiEuler);
+      _confettiScale.set(sc, sc, sc);
+      _confettiMat4.compose(_confettiPos, _confettiQuat, _confettiScale);
+      confettiInstancedMesh.setMatrixAt(i, _confettiMat4);
+    }
+
+    if (matrixDirty) {
+      confettiInstancedMesh.instanceMatrix.needsUpdate = true;
+    }
+    if (activeConfettiCount <= 0) {
+      confettiInstancedMesh.visible = false;
+    }
+  }
+
+  function updateFireworks(realDt, nowSec) {
+    fireworkUniforms.uTime.value = nowSec;
+
+    // 1. Update ascending mini 3D firework rockets -> detonate at low-air apex!
+    for (let i = 0; i < FIREWORK_ROCKET_POOL_SIZE; i++) {
+      const r = fireworkRockets[i];
+      if (!r.active) continue;
+      r.age += realDt;
+      const u = clamp(r.age / r.duration, 0, 1);
+
+      const easeY = 1.0 - Math.pow(1.0 - u, 2.15);
+      const wobble = Math.sin(u * Math.PI * 3.0 + r.wobblePhase) * 0.055 * (1.0 - u);
+      const curX = r.startX + (r.targetX - r.startX) * u + wobble;
+      const curY = r.startY + (r.targetY - r.startY) * easeY;
+      const curZ = r.startZ + (r.targetZ - r.startZ) * u;
+
+      const vx = curX - r.prevX;
+      const vy = curY - r.prevY;
+      r.prevX = curX;
+      r.prevY = curY;
+      r.prevZ = curZ;
+
+      r.holder.position.set(curX, curY, curZ);
+      const heading = Math.atan2(vy, vx) - Math.PI * 0.5;
+      if (Number.isFinite(heading)) {
+        r.holder.rotation.set(0, 0, heading);
+      }
+
+      // Trailing glowing rocket embers
+      r.emberAccum += realDt;
+      if (r.emberAccum >= 0.02) {
+        r.emberAccum = 0;
+        spawnSpark(
+          curX + (Math.random() - 0.5) * 0.04,
+          curY - 0.08,
+          curZ,
+          (Math.random() - 0.5) * 0.65,
+          -0.9 - Math.random() * 0.9,
+          (Math.random() - 0.5) * 0.45,
+          Math.random() < 0.55 ? '#ffd60a' : '#fff5d1',
+          0.068 + Math.random() * 0.032,
+          0.32,
+          -2.4,
+          true
+        );
+      }
+
+      if (u >= 1.0) {
+        r.active = false;
+        r.holder.visible = false;
+        detonateFirework(curX, curY, curZ, r.themeIndex);
+      }
+    }
+
+    // 2. Update apex flash orbs & active burst lifetimes
+    for (let i = 0; i < FIREWORK_FLASH_POOL_SIZE; i++) {
+      const f = fireworkFlashes[i];
+      if (!f.active) continue;
+      f.age += realDt;
+      if (f.age <= f.flashDuration) {
+        const fu = f.age / f.flashDuration;
+        const easeOut = 1.0 - (1.0 - fu) * (1.0 - fu);
+        const s = 0.45 + easeOut * 1.55;
+        f.sprite.scale.set(s, s, 1.0);
+        f.mat.opacity = (1.0 - fu) * (1.0 - fu) * 0.96;
+        f.sprite.visible = true;
+      } else {
+        f.sprite.visible = false;
+      }
+      if (f.age >= f.blossomDuration) {
+        f.active = false;
+        f.sprite.visible = false;
+      }
+    }
+
+    // 3. Update 270 HDR 3D spherical firework blossom particles
+    let anyFwUpdated = false;
+    for (let i = 0; i < FIREWORK_PARTICLE_POOL_SIZE; i++) {
+      if (!fwActive[i]) continue;
+      anyFwUpdated = true;
+
+      fwAge[i] += realDt;
+      const u = fwAge[i] / fwLife[i];
+      if (u >= 1.0) {
+        fwActive[i] = 0;
+        fwAlphaArr[i] = 0;
+        fwSizeArr[i] = 0;
+        continue;
+      }
+
+      const drag = Math.exp(-fwDrag[i] * realDt);
+      fwVelX[i] *= drag;
+      fwVelY[i] = fwVelY[i] * drag + fwGravity[i] * realDt;
+      fwVelZ[i] *= drag;
+
+      const i3 = i * 3;
+      fwPosArr[i3] += fwVelX[i] * realDt;
+      fwPosArr[i3 + 1] += fwVelY[i] * realDt;
+      fwPosArr[i3 + 2] += fwVelZ[i] * realDt;
+
+      // Bright bloom hold followed by crisp shimmering fade
+      const fadeCurve = u < 0.25 ? 1.0 : Math.pow(1.0 - (u - 0.25) / 0.75, 1.55);
+      fwAlphaArr[i] = clamp(fadeCurve, 0, 1);
+      fwSizeArr[i] = fwBaseSize[i] * (1.12 - u * 0.52);
+    }
+
+    if (anyFwUpdated) {
+      fwPosAttr.needsUpdate = true;
+      fwAlphaAttr.needsUpdate = true;
+      fwSizeAttr.needsUpdate = true;
+    }
+
+    // 4. Decay firework bloom pulse & optionally notify post-processing
+    if (fireworkBloomBoost > 0) {
+      fireworkBloomBoost = Math.max(0, fireworkBloomBoost - realDt * 2.1);
+    }
+    if (cbFireworkBloom && Math.abs(fireworkBloomBoost - lastNotifiedFwBloom) > 0.004) {
+      lastNotifiedFwBloom = fireworkBloomBoost;
+      cbFireworkBloom(fireworkBloomBoost);
+    }
+  }
+
+  function updateScamTimers(realDt, nowMs) {
+    for (let i = 0; i < SCAM_TIMER_POOL_SIZE; i++) {
+      const slot = scamTimers[i];
+      if (!slot.active) continue;
+      slot.remaining -= realDt;
+      if (slot.remaining <= 0 || nowMs >= slot.deadlineMs) {
+        fireScamRevealForSlot(slot);
+      }
     }
   }
 
@@ -2804,15 +4270,15 @@ export function createApplePhysics({
       const easeOut = 1 - (1 - u) * (1 - u) * (1 - u);
       const fade = (1 - u) * (1 - u);
       r.mesh.scale.setScalar(0.38 + easeOut * r.maxScale);
-      r.mat.opacity = fade * (currentTheme === 'light' ? 0.48 : 0.68);
+      r.mat.opacity = fade * 0.68;
     }
 
-    // 3. 140 Pooled 3D Crystal Sparks & Juice Particles
+    // 3. 200 Pooled 3D Crystal Sparks & Juice Particles
     let anySparkUpdated = false;
     for (let i = 0; i < SPARK_POOL_SIZE; i++) {
       if (!sparkActive[i]) continue;
       anySparkUpdated = true;
-      const dtUse = sparkRealTime[i] ? realDt * 0.65 : simDt;
+      const dtUse = sparkRealTime[i] ? realDt * 0.72 : simDt;
       sparkAge[i] += dtUse;
       const u = sparkAge[i] / sparkLife[i];
       if (u >= 1.0) {
@@ -2864,7 +4330,7 @@ export function createApplePhysics({
     bulletFocusY += (targetFocusY - bulletFocusY) * Math.min(1, realDt * 6.5);
     bulletZoomBoost += (targetZoomBoost - bulletZoomBoost) * Math.min(1, realDt * 6.5);
 
-    // Damped milestone micro-shake
+    // Damped milestone & scam micro-shake
     let shakeX = 0;
     let shakeY = 0;
     if (shakeAmp > 0.001) {
@@ -2904,16 +4370,14 @@ export function createApplePhysics({
     camera.position.copy(_camTarget).add(_camOffset);
     camera.lookAt(_camTarget);
 
-    // Subtle ruby-gold crystal specular pulse on Giant Apple (capped so crystal depth stays rich!)
+    // Subtle ruby-gold crystal specular pulse on Giant Apple (Obsidian Dark studio calibration)
     if (giantGlowPulse > 0.001) {
       giantGlowPulse = Math.max(0, giantGlowPulse - realDt * 4.5);
-      const baseEm = currentTheme === 'light' ? _giantLightEmissive : _giantBaseEmissive;
-      const baseInt = currentTheme === 'light' ? 0.16 : 0.42;
-      appleMaterials.giant.emissive.copy(baseEm).lerp(_giantPulseEmissive, giantGlowPulse * 0.28);
-      appleMaterials.giant.emissiveIntensity = baseInt + giantGlowPulse * 0.36;
+      appleMaterials.giant.emissive.copy(_giantBaseEmissive).lerp(_giantPulseEmissive, giantGlowPulse * 0.28);
+      appleMaterials.giant.emissiveIntensity = 0.42 + giantGlowPulse * 0.36;
     } else if (bulletTime.active) {
       const shimmer = 0.05 * (Math.sin(nowSec * 10.0) * 0.5 + 0.5);
-      appleMaterials.giant.emissiveIntensity = (currentTheme === 'light' ? 0.18 : 0.45) + shimmer;
+      appleMaterials.giant.emissiveIntensity = 0.45 + shimmer;
     }
   }
 
@@ -2959,14 +4423,12 @@ export function createApplePhysics({
       bulletTime.factor += (1.0 - bulletTime.factor) * Math.min(1, realDt * 12.0);
       bulletTime.timeScale += (BULLET_TIME_SCALE - bulletTime.timeScale) * Math.min(1, realDt * 14.0);
 
-      // Keep Combo HUD screen coordinates pinned smoothly to Giant Apple
       if (bulletTime.targetApple && bulletTime.targetApple.active && cbComboChange && bulletTime.combo > 0) {
         const { screenX, screenY } = projectToScreen(
           bulletTime.targetApple.x,
           bulletTime.targetApple.y + bulletTime.targetApple.radius * 0.55,
           bulletTime.targetApple.z
         );
-        // Only emit position update without changing hitSeq (so HUD doesn't re-pop on steady frames)
         if (bulletTime.elapsed >= bulletTime.duration) {
           shatterGiantApple();
         } else {
@@ -2996,7 +4458,7 @@ export function createApplePhysics({
     }
     pushBulletTimeState(false);
 
-    // Hit-stop micro freeze on 10× milestone impact
+    // Hit-stop micro freeze on 10x milestone impact
     let simScale = bulletTime.timeScale;
     if (hitStopTimer > 0) {
       hitStopTimer = Math.max(0, hitStopTimer - realDt);
@@ -3010,7 +4472,7 @@ export function createApplePhysics({
         ? stage3D.barGroup.children[0].position.y
         : 0;
 
-    // 3. Gather active non-retiring bodies into pre-allocated scratch array
+    // 3. Gather active non-retiring bodies (apples, slices, AND Christmas gift boxes) into scratch array
     _activeBodies.length = 0;
     for (let i = 0; i < WHOLE_POOL_SIZE; i++) {
       const a = wholePool[i];
@@ -3028,11 +4490,19 @@ export function createApplePhysics({
         _activeBodies.push(s);
       }
     }
+    for (let i = 0; i < GIFT_POOL_SIZE; i++) {
+      const g = giftPool[i];
+      if (!g.active) continue;
+      if (!g.retiring) {
+        updateBodyPhysics(g, simDt, barBounceY, nowMs);
+        _activeBodies.push(g);
+      }
+    }
 
-    // 4. Full 3D Pairwise Collisions (whole-whole, half-half, whole-half)
+    // 4. Full 3D Pairwise Collisions (apples, slices, and 3D gift boxes)
     resolvePairwiseCollisions(barBounceY);
 
-    // 5. Sync 3D transforms, caustic light discs & giant halos
+    // 5. Sync 3D transforms, caustic light discs, gift lids & giant halos
     for (let i = 0; i < WHOLE_POOL_SIZE; i++) {
       const a = wholePool[i];
       if (a.active) syncBodyVisuals(a, realDt, tSec, barBounceY);
@@ -3041,10 +4511,18 @@ export function createApplePhysics({
       const s = slicePool[i];
       if (s.active) syncBodyVisuals(s, realDt, tSec, barBounceY);
     }
+    for (let i = 0; i < GIFT_POOL_SIZE; i++) {
+      const g = giftPool[i];
+      if (g.active) syncBodyVisuals(g, realDt, tSec, barBounceY);
+    }
 
-    // 6. Update 3D Light-Blade Ribbon, Slash Arcs, Shockwaves & Pooled Crystal Sparks
+    // 6. Update 3D Light-Blade, Popped Gift Lids, Confetti Streamers, Low-Air Fireworks & 10s Scam Timers
     updateBladeTrail(realDt);
     updateVfxPools(realDt, simDt);
+    updatePoppedLids(realDt);
+    updateConfetti(realDt);
+    updateFireworks(realDt, tSec);
+    updateScamTimers(realDt, nowMs);
 
     // 7. Update Studio Camera (Orbit, Zoom, Parallax, Bullet-Time Focus & Shake)
     updateCamera(realDt, tSec);
@@ -3058,6 +4536,11 @@ export function createApplePhysics({
       totalDropped,
       wholeCount: countActiveWholes(),
       halfCount: countActiveSlices(),
+      giftCount: countActiveGifts(),
+      pendingScamCount: countPendingScams(),
+      activeFireworks: countActiveFireworks(),
+      activeConfetti: activeConfettiCount,
+      giftDropChance: GIFT_DROP_CHANCE,
       giantActive: Boolean(giant),
       bulletTimeActive: bulletTime.active,
       bulletTimeRemaining: bulletTime.active ? Math.max(0, bulletTime.duration - bulletTime.elapsed) : 0,
@@ -3083,6 +4566,7 @@ export function createApplePhysics({
       window.removeEventListener('pointercancel', onPointerUpOrCancel);
     }
     scene.remove(rootGroup);
+    confettiInstancedMesh.dispose();
     for (let i = 0; i < disposables.length; i++) {
       if (typeof disposables[i].dispose === 'function') {
         disposables[i].dispose();
@@ -3090,12 +4574,12 @@ export function createApplePhysics({
     }
   }
 
-  // Initialize default dark theme cleanly
-  setTheme('dark');
-
   return {
     update,
     dropFromTree,
+    dropGiftBox,
+    popGiftBox,
+    triggerScamNow,
     sliceGiantApple,
     clearAll,
     resetCamera,

@@ -26,32 +26,31 @@
       --ease-spring: cubic-bezier(0.32, 1.38, 0.52, 1);
 
       /* =========================================================
-         DEFAULT THEME: Apple Obsidian Pro Studio (Dark)
+         OBSIDIAN DARK STUDIO PALETTE (Apple Pro Studio)
       ========================================================= */
       --studio-bg: #000000;
       --ink-primary: #f5f5f7;
-      --ink-secondary: rgba(245, 245, 247, 0.72);
-      --ink-tertiary: rgba(245, 245, 247, 0.48);
+      --ink-secondary: rgba(245, 245, 247, 0.74);
+      --ink-tertiary: rgba(245, 245, 247, 0.50);
       --ink-hairline: rgba(255, 255, 255, 0.11);
 
-      /* Lightweight Apple Translucent Pill Tokens (Zero CSS Blur) */
-      --pill-bg: rgba(24, 24, 28, 0.74);
-      --pill-bg-hover: rgba(34, 34, 40, 0.84);
-      --pill-border: rgba(255, 255, 255, 0.17);
+      /* Crisp Apple Translucent Surface Tokens (No CSS Filter Blur) */
+      --pill-bg: rgba(24, 24, 30, 0.78);
+      --pill-bg-hover: rgba(36, 36, 44, 0.88);
+      --pill-border: rgba(255, 255, 255, 0.18);
       --pill-shadow:
-        0 14px 32px -10px rgba(0, 0, 0, 0.68),
-        0 4px 12px -4px rgba(0, 0, 0, 0.42),
+        0 14px 32px -10px rgba(0, 0, 0, 0.72),
+        0 4px 12px -4px rgba(0, 0, 0, 0.44),
         inset 0 1px 0 rgba(255, 255, 255, 0.24),
         inset 0 -1px 0 rgba(255, 255, 255, 0.05);
-      --thumb-bg: rgba(255, 255, 255, 0.19);
-      --thumb-shadow:
-        0 2px 8px rgba(0, 0, 0, 0.38),
-        inset 0 1px 0 rgba(255, 255, 255, 0.38);
 
       --accent: #2997ff;
       --accent-bright: #64d2ff;
+      --gold-bright: #ffd60a;
+      --gold-soft: #ffe57f;
+      --crimson-bright: #ff375f;
 
-      /* Agent Harness Sweeping Shimmer Title (Obsidian Dark) */
+      /* Agent Harness Sweeping Light Shimmer Title */
       --shimmer-base: #8e8e93;
       --shimmer-mid: #d6d6dd;
       --shimmer-peak: #ffffff;
@@ -62,54 +61,12 @@
       --load-fill-b: #64d2ff;
 
       /* Stage Caption Legibility Shadow */
-      --caption-shadow: 0 2px 14px rgba(0, 0, 0, 0.65);
+      --caption-shadow: 0 2px 14px rgba(0, 0, 0, 0.72);
 
       /* Combo Callout */
-      --callout-bg: rgba(16, 18, 24, 0.82);
-      --callout-border: rgba(255, 214, 10, 0.48);
+      --callout-bg: rgba(16, 18, 24, 0.86);
+      --callout-border: rgba(255, 214, 10, 0.52);
       --callout-ink: #ffe57f;
-    }
-
-    /* =========================================================
-       LIGHT THEME: Apple Cupertino Gallery Alabaster
-    ========================================================= */
-    html[data-theme="light"] {
-      --studio-bg: #f5f5f7;
-      --ink-primary: #1d1d1f;
-      --ink-secondary: #515154;
-      --ink-tertiary: #6e6e73;
-      --ink-hairline: rgba(29, 29, 31, 0.10);
-
-      --pill-bg: rgba(255, 255, 255, 0.84);
-      --pill-bg-hover: rgba(255, 255, 255, 0.95);
-      --pill-border: rgba(29, 29, 31, 0.11);
-      --pill-shadow:
-        0 12px 28px -12px rgba(0, 0, 0, 0.14),
-        0 2px 6px rgba(0, 0, 0, 0.05),
-        inset 0 1px 0 rgba(255, 255, 255, 1),
-        inset 0 -1px 0 rgba(29, 29, 31, 0.04);
-      --thumb-bg: rgba(29, 29, 31, 0.09);
-      --thumb-shadow:
-        0 1px 4px rgba(0, 0, 0, 0.08),
-        inset 0 1px 0 rgba(255, 255, 255, 0.9);
-
-      --accent: #0071e3;
-      --accent-bright: #38a3ff;
-
-      /* Agent Harness Sweeping Shimmer Title (Gallery Alabaster Light) */
-      --shimmer-base: #515154;
-      --shimmer-mid: #0071e3;
-      --shimmer-peak: #38a3ff;
-
-      --load-track: rgba(29, 29, 31, 0.10);
-      --load-fill-a: #0071e3;
-      --load-fill-b: #38a3ff;
-
-      --caption-shadow: 0 1px 10px rgba(245, 245, 247, 0.85);
-
-      --callout-bg: rgba(255, 255, 255, 0.92);
-      --callout-border: rgba(215, 0, 54, 0.36);
-      --callout-ink: #c93400;
     }
 
     *, *::before, *::after {
@@ -131,7 +88,6 @@
       user-select: none;
       -webkit-user-select: none;
       -webkit-touch-callout: none;
-      transition: background-color 360ms var(--ease-apple), color 280ms var(--ease-apple);
     }
 
     /* =========================================================
@@ -302,7 +258,7 @@
       text-shadow: var(--caption-shadow);
     }
 
-    /* Crisp Translucent Apple Controls (Zero Heavy Blur) */
+    /* Sleek Top-Right Controls (Reset Camera + Sound Only) */
     .glass-controls {
       display: flex;
       align-items: center;
@@ -322,61 +278,6 @@
         background-color 220ms var(--ease-apple),
         border-color 220ms var(--ease-apple),
         box-shadow 220ms var(--ease-apple);
-    }
-
-    .segmented-glass {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      padding: 2.5px;
-      min-height: 36px;
-      align-items: center;
-    }
-
-    .segmented-thumb {
-      position: absolute;
-      top: 2.5px;
-      left: 2.5px;
-      width: calc(50% - 2.5px);
-      height: calc(100% - 5px);
-      border-radius: 999px;
-      background: var(--thumb-bg);
-      box-shadow: var(--thumb-shadow);
-      transform: translateX(0);
-      transition:
-        transform 260ms var(--ease-spring),
-        background-color 220ms var(--ease-apple);
-      pointer-events: none;
-      z-index: 0;
-    }
-
-    html[data-theme="light"] .segmented-thumb {
-      transform: translateX(100%);
-    }
-
-    .segmented-btn {
-      position: relative;
-      z-index: 1;
-      border: 0;
-      background: transparent;
-      color: var(--ink-secondary);
-      font-family: inherit;
-      font-size: var(--text-sm);
-      font-weight: 500;
-      padding: 6px 13px;
-      border-radius: 999px;
-      cursor: pointer;
-      white-space: nowrap;
-      transition: color 180ms var(--ease-apple), transform 120ms var(--ease-apple);
-      -webkit-tap-highlight-color: transparent;
-    }
-
-    .segmented-btn[aria-pressed="true"] {
-      color: var(--ink-primary);
-      font-weight: 600;
-    }
-
-    .segmented-btn:active {
-      transform: scale(0.95);
     }
 
     .icon-glass-btn {
@@ -410,7 +311,6 @@
       display: none;
     }
 
-    .segmented-btn:focus-visible,
     .icon-glass-btn:focus-visible,
     .harvest-pill:focus-visible {
       outline: 2px solid var(--accent);
@@ -418,7 +318,7 @@
     }
 
     /* =========================================================
-       4. Projected 3D Stage Captions (Strictly Non-Selectable)
+       4. Projected 3D Progress Bar Labels (Strictly Non-Selectable)
     ========================================================= */
     .stage-labels {
       position: fixed;
@@ -427,34 +327,6 @@
       pointer-events: none;
       user-select: none;
       -webkit-user-select: none;
-    }
-
-    .clock-caption {
-      position: fixed;
-      top: 0;
-      left: 0;
-      font-size: clamp(0.84rem, 1.55vw, 1.02rem);
-      font-weight: 400;
-      color: var(--ink-secondary);
-      letter-spacing: -0.014em;
-      font-variant-numeric: tabular-nums;
-      line-height: 1.4;
-      text-align: center;
-      white-space: nowrap;
-      max-width: calc(100vw - 32px);
-      overflow: hidden;
-      text-overflow: ellipsis;
-      text-shadow: var(--caption-shadow);
-      pointer-events: none;
-      user-select: none;
-      -webkit-user-select: none;
-      will-change: transform;
-      opacity: 0;
-      transition: opacity 280ms var(--ease-apple);
-    }
-
-    .clock-caption.is-ready {
-      opacity: 1;
     }
 
     .bar-projected-row {
@@ -512,7 +384,160 @@
     }
 
     /* =========================================================
-       5. Floating Fruit Ninja Bullet-Time Combo HUD
+       5. Floating Gift Box +1:00 Bonus Pill & Scam Reveal Banner
+    ========================================================= */
+    .bonus-toast-layer {
+      position: fixed;
+      inset: 0;
+      z-index: 22;
+      pointer-events: none;
+      user-select: none;
+      -webkit-user-select: none;
+      overflow: hidden;
+    }
+
+    .bonus-pop-pill {
+      position: fixed;
+      top: 0;
+      left: 0;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 14px;
+      border-radius: 999px;
+      background: linear-gradient(135deg, rgba(44, 32, 10, 0.94) 0%, rgba(22, 17, 9, 0.92) 100%);
+      border: 1px solid rgba(255, 214, 10, 0.78);
+      box-shadow:
+        0 12px 28px rgba(0, 0, 0, 0.68),
+        0 0 24px rgba(255, 214, 10, 0.36),
+        inset 0 1px 0 rgba(255, 248, 210, 0.42);
+      color: var(--gold-soft);
+      font-family: var(--font-display);
+      font-size: 1.02rem;
+      font-weight: 700;
+      letter-spacing: -0.015em;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+      pointer-events: none;
+      user-select: none;
+      -webkit-user-select: none;
+      will-change: transform, opacity;
+      animation: bonus-float-up 2200ms var(--ease-apple) forwards;
+    }
+
+    .bonus-pop-icon {
+      color: var(--gold-bright);
+      font-size: 0.92rem;
+      line-height: 1;
+      text-shadow: 0 0 10px rgba(255, 214, 10, 0.75);
+    }
+
+    @keyframes bonus-float-up {
+      0% {
+        opacity: 0;
+        transform: translate3d(var(--bx), var(--by), 0) translate(-50%, -40%) scale(0.66);
+      }
+      14% {
+        opacity: 1;
+        transform: translate3d(var(--bx), calc(var(--by) - 18px), 0) translate(-50%, -50%) scale(1.08);
+      }
+      28% {
+        opacity: 1;
+        transform: translate3d(var(--bx), calc(var(--by) - 28px), 0) translate(-50%, -50%) scale(1);
+      }
+      76% {
+        opacity: 1;
+        transform: translate3d(var(--bx), calc(var(--by) - 52px), 0) translate(-50%, -50%) scale(1);
+      }
+      100% {
+        opacity: 0;
+        transform: translate3d(var(--bx), calc(var(--by) - 74px), 0) translate(-50%, -50%) scale(0.94);
+      }
+    }
+
+    /* High-Contrast Crimson-Gold Scam Reveal Banner */
+    .scam-banner {
+      position: fixed;
+      top: 0;
+      left: 50%;
+      z-index: 24;
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      max-width: calc(100vw - 24px);
+      padding: 8px 16px 8px 10px;
+      border-radius: 999px;
+      background: linear-gradient(135deg, rgba(54, 13, 24, 0.95) 0%, rgba(28, 12, 18, 0.95) 100%);
+      border: 1px solid rgba(255, 82, 118, 0.68);
+      box-shadow:
+        0 18px 40px rgba(0, 0, 0, 0.76),
+        0 0 30px rgba(255, 55, 95, 0.30),
+        inset 0 1px 0 rgba(255, 214, 10, 0.42),
+        inset 0 -1px 0 rgba(255, 55, 95, 0.20);
+      pointer-events: none;
+      user-select: none;
+      -webkit-user-select: none;
+      opacity: 0;
+      visibility: hidden;
+      --scam-y: 120px;
+      transform: translate3d(-50%, calc(var(--scam-y) - 10px), 0) scale(0.92);
+      will-change: transform, opacity;
+      transition:
+        opacity 300ms var(--ease-apple),
+        visibility 300ms var(--ease-apple),
+        transform 340ms var(--ease-spring);
+    }
+
+    .scam-banner.is-visible {
+      opacity: 1;
+      visibility: visible;
+      transform: translate3d(-50%, var(--scam-y), 0) scale(1);
+    }
+
+    .scam-banner.is-jolt {
+      animation: scam-banner-jolt 420ms var(--ease-spring);
+    }
+
+    @keyframes scam-banner-jolt {
+      0%   { transform: translate3d(-50%, calc(var(--scam-y) - 6px), 0) scale(0.88); }
+      32%  { transform: translate3d(calc(-50% - 5px), var(--scam-y), 0) scale(1.04); }
+      58%  { transform: translate3d(calc(-50% + 4px), var(--scam-y), 0) scale(1.01); }
+      80%  { transform: translate3d(calc(-50% - 2px), var(--scam-y), 0) scale(1); }
+      100% { transform: translate3d(-50%, var(--scam-y), 0) scale(1); }
+    }
+
+    .scam-delta-tag {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: rgba(255, 55, 95, 0.28);
+      border: 1px solid rgba(255, 118, 146, 0.56);
+      color: var(--gold-bright);
+      font-family: var(--font-display);
+      font-size: 0.78rem;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .scam-banner-text {
+      color: #fff4f6;
+      font-family: var(--font-display);
+      font-size: 0.90rem;
+      font-weight: 600;
+      letter-spacing: -0.012em;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      text-shadow: 0 1px 8px rgba(0, 0, 0, 0.52);
+    }
+
+    /* =========================================================
+       6. Floating Fruit Ninja Bullet-Time Combo HUD
     ========================================================= */
     .combo-hud {
       position: fixed;
@@ -551,7 +576,7 @@
       font-weight: 600;
       letter-spacing: 0.04em;
       white-space: nowrap;
-      box-shadow: 0 8px 22px rgba(0, 0, 0, 0.34);
+      box-shadow: 0 8px 22px rgba(0, 0, 0, 0.38);
       opacity: 0;
       transform: translateY(6px) scale(0.92);
       transition: opacity 180ms var(--ease-apple), transform 220ms var(--ease-spring);
@@ -645,7 +670,7 @@
     }
 
     /* =========================================================
-       6. Clean Cupertino Footer Strip
+       7. Clean Cupertino Footer Strip
     ========================================================= */
     .stage-footer {
       position: fixed;
@@ -737,7 +762,7 @@
     }
 
     /* =========================================================
-       7. Responsive Mobile Precision (390x844 and narrow phones)
+       8. Responsive Mobile Precision (390x844 and narrow phones)
     ========================================================= */
     @media (max-width: 640px) {
       .top-bar {
@@ -745,7 +770,7 @@
         display: grid;
         grid-template-columns: 1fr auto;
         align-items: center;
-        gap: 8px 10px;
+        gap: 6px 10px;
       }
 
       .brand-lockup {
@@ -771,15 +796,6 @@
         gap: 6px;
       }
 
-      .segmented-glass {
-        min-height: 32px;
-      }
-
-      .segmented-btn {
-        font-size: var(--text-xs);
-        padding: 5px 10px;
-      }
-
       .icon-glass-btn {
         width: 32px;
         height: 32px;
@@ -790,10 +806,6 @@
         height: 15px;
       }
 
-      .clock-caption {
-        font-size: 0.8125rem;
-      }
-
       .progress-title,
       .bar-scale-row {
         font-size: var(--text-xs);
@@ -801,6 +813,25 @@
 
       .progress-percent {
         font-size: var(--text-sm);
+      }
+
+      .bonus-pop-pill {
+        padding: 5px 12px;
+        font-size: 0.92rem;
+      }
+
+      .scam-banner {
+        gap: 8px;
+        padding: 7px 13px 7px 8px;
+      }
+
+      .scam-delta-tag {
+        padding: 2px 7px;
+        font-size: 0.72rem;
+      }
+
+      .scam-banner-text {
+        font-size: 0.8125rem;
       }
 
       .stage-footer {
@@ -832,11 +863,12 @@
         color: var(--ink-primary) !important;
         -webkit-text-fill-color: var(--ink-primary) !important;
       }
-      .segmented-thumb,
       .apple-pill,
       .combo-badge,
       .combo-callout,
-      .combo-burst-ring {
+      .combo-burst-ring,
+      .bonus-pop-pill,
+      .scam-banner {
         transition-duration: 0.01ms !important;
         animation-duration: 0.01ms !important;
       }
@@ -844,8 +876,8 @@
   </style>
 </head>
 <body>
-  <!-- Fullscreen WebGL2 3D Cupertino Liquid Glass Viewport -->
-  <canvas id="viewport3d" aria-label="3D 液态玻璃倒计时舞台，可点按或长按右侧苹果树掉落苹果，划切大大苹果触发子弹时间"></canvas>
+  <!-- Fullscreen WebGL2 3D Obsidian Dark Viewport -->
+  <canvas id="viewport3d" aria-label="3D 液态玻璃圣诞苹果树倒计时舞台，可点按或长按右侧圣诞苹果树掉落苹果或礼盒，划切大大苹果触发子弹时间"></canvas>
 
   <!-- Startup Pre-Bake Loading Overlay -->
   <div id="loading-screen" role="status" aria-live="polite">
@@ -864,7 +896,7 @@
     <div class="loading-bar-track">
       <div class="loading-bar-fill" id="loadingFill"></div>
     </div>
-    <span class="loading-label" id="loadingLabel">正在预烘焙 3D 液态玻璃光照...</span>
+    <span class="loading-label" id="loadingLabel">正在预烘焙 3D 圣诞夜光学舞台...</span>
   </div>
 
   <!-- Minimal Crisp Apple HUD Overlay -->
@@ -877,12 +909,6 @@
       </div>
 
       <div class="glass-controls">
-        <div class="apple-pill segmented-glass" role="group" aria-label="外观主题">
-          <span class="segmented-thumb" aria-hidden="true"></span>
-          <button type="button" class="segmented-btn" id="themeDarkBtn" aria-pressed="true">深空黑</button>
-          <button type="button" class="segmented-btn" id="themeLightBtn" aria-pressed="false">星光银</button>
-        </div>
-
         <button type="button" class="apple-pill icon-glass-btn" id="resetCameraBtn" aria-label="重置视角" title="重置视角">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
@@ -905,10 +931,8 @@
       </div>
     </header>
 
-    <!-- Non-Selectable Projected 3D Stage Labels -->
+    <!-- Non-Selectable Projected 3D Progress Bar Labels -->
     <div class="stage-labels" id="stageLabels" aria-hidden="false">
-      <p class="clock-caption" id="clockCaption">正在同步本地时刻</p>
-
       <div class="bar-projected-row" id="barHeaderRow">
         <span class="progress-title">今日进程</span>
         <span class="progress-percent" id="progressPercent">0.0%</span>
@@ -919,6 +943,15 @@
         <span id="liveClockInline">当前 00:00:00</span>
         <span>23:59</span>
       </div>
+    </div>
+
+    <!-- Floating Gift Box +1:00 Bonus Pills -->
+    <div class="bonus-toast-layer" id="bonusToastLayer" aria-live="off"></div>
+
+    <!-- High-Contrast Crimson-Gold Scam Prank Banner -->
+    <div class="scam-banner" id="scamBanner" role="status" aria-live="polite">
+      <span class="scam-delta-tag" id="scamDeltaTag">-01:00</span>
+      <span class="scam-banner-text" id="scamBannerText">That's a scam. 加油继续干吧！</span>
     </div>
 
     <!-- Floating Fruit Ninja Bullet-Time Combo HUD -->
@@ -937,7 +970,7 @@
     <footer class="stage-footer">
       <div class="footer-inner">
         <div class="footer-left">
-          <span class="counter-text" id="appleCounterText">点/长按右侧 3D 苹果树掉落苹果 · 划切大大苹果触发子弹时间</span>
+          <span class="counter-text" id="appleCounterText">点/长按圣诞苹果树掉苹果或礼盒 · 划切大大苹果触发子弹时间</span>
           <button type="button" class="apple-pill harvest-pill" id="harvestBtn" hidden>收起苹果</button>
         </div>
         <span class="footer-right">目标时刻 23:59:00</span>

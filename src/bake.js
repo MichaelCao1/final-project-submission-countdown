@@ -25,7 +25,7 @@ function safePow(base, exp) {
 }
 
 /* ============================================================================
-   STAGE 1: Studio HDR PMREM Environment Maps (Obsidian Dark & Alabaster Light)
+   STAGE 1: Studio HDR PMREM Environment Map (Obsidian Dark Pro Studio Only)
 ============================================================================ */
 
 function createSoftboxTexture() {
@@ -166,19 +166,26 @@ function bakeStudioEnvironments(renderer) {
     pos: [-9.2, 4.2, -7.2],
     color: [1.35, 3.8, 7.6],
   });
-  // Warm pearl-amber jewel rim (back-right) for ruby & gold apple depth
+  // Warm holiday champagne-gold jewel rim (back-right) for star, bow, fairy lights & ruby apples
   addSoftbox(darkScene, darkDisposables, softboxTex, {
-    w: 8.5,
-    h: 2.6,
-    pos: [9.5, 2.2, -6.4],
-    color: [3.4, 2.55, 1.95],
+    w: 9.2,
+    h: 2.8,
+    pos: [9.5, 2.6, -5.8],
+    color: [4.1, 3.05, 1.85],
+  });
+  // Subtle warm holiday gold upper-right crown softbox highlight
+  addSoftbox(darkScene, darkDisposables, softboxTex, {
+    w: 7.4,
+    h: 2.4,
+    pos: [6.2, 7.6, 4.4],
+    color: [2.85, 2.28, 1.42],
   });
   // Sleek front-low horizon highlight strip (gives crisp lower bevel edge on digits & bar)
   addSoftbox(darkScene, darkDisposables, softboxTex, {
     w: 18.0,
     h: 1.5,
     pos: [0.0, -3.8, 9.5],
-    color: [1.15, 1.55, 2.35],
+    color: [1.22, 1.62, 2.42],
   });
   // Subtle overhead fill strip directly behind top
   addSoftbox(darkScene, darkDisposables, softboxTex, {
@@ -191,74 +198,12 @@ function bakeStudioEnvironments(renderer) {
   const envDarkRT = pmrem.fromScene(darkScene, 0.022, 0.1, 60);
   for (let i = 0; i < darkDisposables.length; i++) darkDisposables[i].dispose();
 
-  // --- 1B. Cupertino Alabaster Gallery (Light) ---
-  const lightScene = new THREE.Scene();
-  const lightDisposables = [];
-
-  const lightDome = buildGradientDome(
-    [0.52, 0.55, 0.62], // cool satin studio floor
-    [0.92, 0.94, 0.98], // bright alabaster horizon
-    [0.78, 0.84, 0.94]  // crisp skylight zenith
-  );
-  lightScene.add(lightDome.mesh);
-  lightDisposables.push(lightDome.geo, lightDome.mat);
-
-  // Broad overhead gallery skylight softbox
-  addSoftbox(lightScene, lightDisposables, softboxTex, {
-    w: 16.0,
-    h: 6.0,
-    pos: [-1.5, 10.2, 4.5],
-    color: [4.3, 4.45, 4.7],
-  });
-  // Right sculptural gallery window light
-  addSoftbox(lightScene, lightDisposables, softboxTex, {
-    w: 10.0,
-    h: 5.0,
-    pos: [10.0, 5.2, 3.8],
-    color: [3.2, 3.4, 3.8],
-  });
-  // Subtle Cupertino sky-blue optical rim strip
-  addSoftbox(lightScene, lightDisposables, softboxTex, {
-    w: 14.0,
-    h: 2.4,
-    pos: [-8.5, 4.0, -6.5],
-    color: [1.2, 2.5, 4.4],
-  });
-  // Studio "negative fill" charcoal gobos: essential so brushed titanium & crystal glass
-  // display bold Apple-catalog contour reflections against the light #F5F5F7 backdrop!
-  addSoftbox(lightScene, lightDisposables, softboxTex, {
-    w: 7.5,
-    h: 9.0,
-    pos: [-10.5, 0.2, 2.2],
-    color: [0.06, 0.08, 0.12],
-    useDiffuser: false,
-  });
-  addSoftbox(lightScene, lightDisposables, softboxTex, {
-    w: 7.5,
-    h: 9.0,
-    pos: [10.8, 0.0, -2.5],
-    color: [0.07, 0.09, 0.13],
-    useDiffuser: false,
-  });
-  addSoftbox(lightScene, lightDisposables, softboxTex, {
-    w: 14.0,
-    h: 2.2,
-    pos: [0.0, -1.6, -10.5],
-    color: [0.10, 0.13, 0.18],
-    useDiffuser: false,
-  });
-
-  const envLightRT = pmrem.fromScene(lightScene, 0.022, 0.1, 60);
-  for (let i = 0; i < lightDisposables.length; i++) lightDisposables[i].dispose();
-
   softboxTex.dispose();
   pmrem.dispose();
 
   return {
     envDarkRT,
-    envLightRT,
     envDark: envDarkRT.texture,
-    envLight: envLightRT.texture,
   };
 }
 
@@ -623,6 +568,102 @@ function bakeParticleTexture(size = 128) {
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+/**
+ * 512x512 seamless nocturnal emerald-pine meadow Canvas2D texture
+ * with organic periodic moss variation & subtle moonlit frost-dew micro blades.
+ */
+function bakeGrassGroundTexture(size = 512) {
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  const img = ctx.createImageData(size, size);
+  const data = img.data;
+
+  // Base periodic nocturnal emerald-pine ground moss variation
+  for (let y = 0; y < size; y++) {
+    const v = y / size;
+    for (let x = 0; x < size; x++) {
+      const u = x / size;
+      const macro = periodicValueNoise(u, v, 6, 907);
+      const mid = periodicValueNoise(u, v, 16, 941);
+      const fine = periodicValueNoise(u, v, 48, 977);
+      const grain = periodicValueNoise(u, v, 96, 1013);
+
+      const m = macro * 0.48 + mid * 0.28 + fine * 0.16 + grain * 0.08;
+      // Rich dark nocturnal pine-emerald palette (#07150f -> #163b2b)
+      const r = Math.round(clamp01(0.025 + m * 0.068) * 255);
+      const g = Math.round(clamp01(0.072 + m * 0.168) * 255);
+      const b = Math.round(clamp01(0.052 + m * 0.122) * 255);
+
+      const idx = (y * size + x) * 4;
+      data[idx] = r;
+      data[idx + 1] = g;
+      data[idx + 2] = b;
+      data[idx + 3] = 255;
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+
+  // Subtle toroidal-wrapped fine grass blades & moonlit frost-dew flecks
+  let seed = 42071;
+  const rand = () => {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+
+  ctx.lineCap = 'round';
+  const bladeCount = 1500;
+  for (let i = 0; i < bladeCount; i++) {
+    const x = rand() * size;
+    const y = rand() * size;
+    const len = 5 + rand() * 11;
+    const ang = -Math.PI * 0.5 + (rand() - 0.5) * 2.4;
+    const bend = (rand() - 0.5) * 4.5;
+    const ex = x + Math.cos(ang) * len;
+    const ey = y + Math.sin(ang) * len;
+    const cx = (x + ex) * 0.5 + bend;
+    const cy = (y + ey) * 0.5 - Math.abs(bend) * 0.3;
+
+    const shade = rand();
+    if (shade < 0.45) {
+      ctx.strokeStyle = 'rgba(11, 38, 25, 0.55)';
+      ctx.lineWidth = 1.4;
+    } else if (shade < 0.84) {
+      ctx.strokeStyle = 'rgba(26, 74, 52, 0.44)';
+      ctx.lineWidth = 1.15;
+    } else {
+      // Delicate moonlit silver-mint frost glint
+      ctx.strokeStyle = 'rgba(135, 208, 184, 0.19)';
+      ctx.lineWidth = 0.9;
+    }
+
+    // Wrap across periodic boundaries so tiling has zero seams
+    for (let ox = -1; ox <= 1; ox++) {
+      const tx = x + ox * size;
+      if (tx < -18 || tx > size + 18) continue;
+      for (let oy = -1; oy <= 1; oy++) {
+        const ty = y + oy * size;
+        if (ty < -18 || ty > size + 18) continue;
+        ctx.beginPath();
+        ctx.moveTo(tx, ty);
+        ctx.quadraticCurveTo(cx + ox * size, cy + oy * size, ex + ox * size, ey + oy * size);
+        ctx.stroke();
+      }
+    }
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.magFilter = THREE.LinearFilter;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.generateMipmaps = true;
   tex.needsUpdate = true;
   return tex;
 }
@@ -1514,6 +1555,466 @@ function bakeAppleGeometries() {
 }
 
 /* ============================================================================
+   STAGE 5: Sculpted 3D Christmas Gift Box, Tree Star Topper & Grass Tuft
+============================================================================ */
+
+/**
+ * Clean zero-dependency BufferGeometry merger (normalizes indexed/non-indexed parts
+ * into one smooth BufferGeometry with position, normal, uv and disposes source parts).
+ */
+function mergeSimpleGeometries(geos) {
+  const expanded = geos.map((g) => (g.index ? g.toNonIndexed() : g));
+  let totalVerts = 0;
+  for (let i = 0; i < expanded.length; i++) {
+    totalVerts += expanded[i].attributes.position.count;
+  }
+
+  const positions = new Float32Array(totalVerts * 3);
+  const normals = new Float32Array(totalVerts * 3);
+  const uvs = new Float32Array(totalVerts * 2);
+
+  let offset = 0;
+  for (let i = 0; i < expanded.length; i++) {
+    const g = expanded[i];
+    if (!g.attributes.normal) g.computeVertexNormals();
+    const posAttr = g.attributes.position;
+    const normAttr = g.attributes.normal;
+    const uvAttr = g.attributes.uv;
+    const count = posAttr.count;
+
+    for (let v = 0; v < count; v++) {
+      const vi = offset + v;
+      const i3 = vi * 3;
+      const i2 = vi * 2;
+      positions[i3] = posAttr.getX(v);
+      positions[i3 + 1] = posAttr.getY(v);
+      positions[i3 + 2] = posAttr.getZ(v);
+
+      normals[i3] = normAttr.getX(v);
+      normals[i3 + 1] = normAttr.getY(v);
+      normals[i3 + 2] = normAttr.getZ(v);
+
+      uvs[i2] = uvAttr ? uvAttr.getX(v) : 0;
+      uvs[i2 + 1] = uvAttr ? uvAttr.getY(v) : 0;
+    }
+    offset += count;
+    if (g !== geos[i]) g.dispose();
+  }
+
+  for (let i = 0; i < geos.length; i++) {
+    geos[i].dispose();
+  }
+
+  const merged = new THREE.BufferGeometry();
+  merged.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  merged.setAttribute('normal', new THREE.BufferAttribute(normals, 3));
+  merged.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+  merged.computeBoundingSphere();
+  return merged;
+}
+
+function makeRoundedSquareShape(halfSize, radius, cornerSteps = 8) {
+  const r = Math.min(radius, halfSize * 0.48);
+  const s = halfSize - r;
+  const pts = [];
+  appendArcPoints(pts, s, s, r, r, 0, Math.PI * 0.5, cornerSteps);
+  appendArcPoints(pts, -s, s, r, r, Math.PI * 0.5, Math.PI, cornerSteps);
+  appendArcPoints(pts, -s, -s, r, r, Math.PI, Math.PI * 1.5, cornerSteps);
+  appendArcPoints(pts, s, -s, r, r, Math.PI * 1.5, Math.PI * 2, cornerSteps);
+  return pointsToShape(ensureWinding(dedupeNearbyPoints(pts), true));
+}
+
+/**
+ * Sweeps a smooth rounded-oval satin ribbon cross-section along a planar 3D curve
+ * using a constant perpendicular `sideVec` so bow loops and tails stay lush,
+ * crisp, and 100% twist-free (zero gimbal flips at vertical tangents).
+ */
+function buildSatinRibbonTube(curve, tubularSegs, halfW, halfT, sideVec, radialSegs = 10) {
+  const pts = curve.getSpacedPoints(tubularSegs);
+  const tangents = [];
+  const tmpT = new THREE.Vector3();
+  const tmpSide = sideVec.clone().normalize();
+  const tmpUp = new THREE.Vector3();
+
+  for (let i = 0; i <= tubularSegs; i++) {
+    const u = i / tubularSegs;
+    curve.getTangentAt(u, tmpT).normalize();
+    tangents.push(tmpT.clone());
+  }
+
+  const ringCount = radialSegs + 1;
+  const positions = [];
+  const uvs = [];
+  const indices = [];
+
+  for (let i = 0; i <= tubularSegs; i++) {
+    const u = i / tubularSegs;
+    const p = pts[i];
+    const T = tangents[i];
+    // Constant side vector perpendicular to loop plane; tmpUp = side x T stays smooth everywhere
+    tmpUp.crossVectors(tmpSide, T).normalize();
+
+    // Gentle width swell in the center of the loop, tapering smoothly at knot pinch
+    const widthEnv = 0.52 + 0.48 * Math.sin(u * Math.PI);
+    const w = halfW * widthEnv;
+    const t = halfT * (0.72 + 0.28 * Math.sin(u * Math.PI));
+
+    for (let j = 0; j <= radialSegs; j++) {
+      const v = j / radialSegs;
+      const a = v * Math.PI * 2;
+      const cs = Math.cos(a);
+      const sn = Math.sin(a);
+      const vx = p.x + tmpSide.x * (cs * w) + tmpUp.x * (sn * t);
+      const vy = p.y + tmpSide.y * (cs * w) + tmpUp.y * (sn * t);
+      const vz = p.z + tmpSide.z * (cs * w) + tmpUp.z * (sn * t);
+      positions.push(vx, vy, vz);
+      uvs.push(u, v);
+    }
+  }
+
+  for (let i = 0; i < tubularSegs; i++) {
+    for (let j = 0; j < radialSegs; j++) {
+      const a = i * ringCount + j;
+      const b = (i + 1) * ringCount + j;
+      const c = (i + 1) * ringCount + (j + 1);
+      const d = i * ringCount + (j + 1);
+      indices.push(a, b, d);
+      indices.push(b, c, d);
+    }
+  }
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+  geo.computeBoundingSphere();
+  return geo;
+}
+
+function buildGiftBoxGeometries() {
+  // 1. Sleek beveled/rounded 3D gift box body (width/depth ~0.42, y in [-0.22, +0.13])
+  const boxShape = makeRoundedSquareShape(0.188, 0.028, 8);
+  const giftBoxGeo = new THREE.ExtrudeGeometry(boxShape, {
+    depth: 0.310,
+    bevelEnabled: true,
+    bevelThickness: 0.020,
+    bevelSize: 0.022,
+    bevelSegments: 5,
+    curveSegments: 12,
+  });
+  giftBoxGeo.rotateX(-Math.PI * 0.5);
+  giftBoxGeo.computeBoundingBox();
+  const boxBB = giftBoxGeo.boundingBox;
+  giftBoxGeo.translate(
+    -(boxBB.min.x + boxBB.max.x) * 0.5,
+    -0.22 - boxBB.min.y,
+    -(boxBB.min.z + boxBB.max.z) * 0.5
+  );
+  giftBoxGeo.computeVertexNormals();
+  giftBoxGeo.computeBoundingSphere();
+
+  // 2. Slightly overhanging beveled lid (width/depth ~0.456, y in [+0.105, +0.220])
+  const lidShape = makeRoundedSquareShape(0.210, 0.032, 8);
+  const giftLidGeo = new THREE.ExtrudeGeometry(lidShape, {
+    depth: 0.083,
+    bevelEnabled: true,
+    bevelThickness: 0.016,
+    bevelSize: 0.018,
+    bevelSegments: 5,
+    curveSegments: 12,
+  });
+  giftLidGeo.rotateX(-Math.PI * 0.5);
+  giftLidGeo.computeBoundingBox();
+  const lidBB = giftLidGeo.boundingBox;
+  giftLidGeo.translate(
+    -(lidBB.min.x + lidBB.max.x) * 0.5,
+    0.105 - lidBB.min.y,
+    -(lidBB.min.z + lidBB.max.z) * 0.5
+  );
+  giftLidGeo.computeVertexNormals();
+  giftLidGeo.computeBoundingSphere();
+
+  // 3. Crossed satin ribbon straps hugging box & lid cleanly (zero z-fighting)
+  const ribbonOuterRaw = [
+    [-0.218, -0.228],
+    [0.218, -0.228],
+    [0.218, 0.098],
+    [0.236, 0.106],
+    [0.236, 0.228],
+    [-0.236, 0.228],
+    [-0.236, 0.106],
+    [-0.218, 0.098],
+  ];
+  const ribbonInnerRaw = [
+    [-0.203, -0.213],
+    [0.203, -0.213],
+    [0.203, 0.112],
+    [0.221, 0.119],
+    [0.221, 0.213],
+    [-0.221, 0.213],
+    [-0.221, 0.119],
+    [-0.203, 0.112],
+  ];
+  const rOuterPts = filletClosedPolygon(ribbonOuterRaw, 0.014, null, 4);
+  const rInnerPts = filletClosedPolygon(ribbonInnerRaw, 0.012, null, 4);
+  const ribbonShape = pointsToShape(ensureWinding(dedupeNearbyPoints(rOuterPts), true));
+  ribbonShape.holes.push(pointsToPath(ensureWinding(dedupeNearbyPoints(rInnerPts), false)));
+
+  const ribbonExtrudeOpts = {
+    depth: 0.064,
+    bevelEnabled: true,
+    bevelThickness: 0.005,
+    bevelSize: 0.004,
+    bevelSegments: 3,
+    curveSegments: 10,
+  };
+  const strapA = new THREE.ExtrudeGeometry(ribbonShape, ribbonExtrudeOpts);
+  strapA.translate(0, 0, -0.032);
+  strapA.computeVertexNormals();
+
+  const strapB = strapA.clone();
+  strapB.rotateY(Math.PI * 0.5);
+  strapB.scale(1.004, 1.005, 1.004); // Tiny offset prevents coplanar z-fighting at top/bottom crossing
+  strapB.computeVertexNormals();
+
+  const giftRibbonGeo = mergeSimpleGeometries([strapA, strapB]);
+
+  // 4. Sculpted double-loop 3D ribbon bow sitting neatly atop lid (y = +0.228..+0.36)
+  const bowParts = [];
+  const loopConfigs = [
+    { angle: 0.26, reach: 0.155, lift: 0.115, halfW: 0.036 },
+    { angle: -0.26, reach: 0.140, lift: 0.095, halfW: 0.032 },
+    { angle: Math.PI + 0.26, reach: 0.155, lift: 0.115, halfW: 0.036 },
+    { angle: Math.PI - 0.26, reach: 0.140, lift: 0.095, halfW: 0.032 },
+  ];
+
+  const bowBaseY = 0.236;
+  for (let i = 0; i < loopConfigs.length; i++) {
+    const cfg = loopConfigs[i];
+    const ca = Math.cos(cfg.angle);
+    const sa = Math.sin(cfg.angle);
+    const r = cfg.reach;
+    const h = cfg.lift;
+
+    const loopCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(ca * 0.012, bowBaseY + 0.012, sa * 0.012),
+      new THREE.Vector3(ca * (r * 0.52), bowBaseY + h * 1.06, sa * (r * 0.52)),
+      new THREE.Vector3(ca * r, bowBaseY + h * 0.68, sa * r),
+      new THREE.Vector3(ca * (r * 0.78), bowBaseY + 0.012, sa * (r * 0.78)),
+      new THREE.Vector3(ca * 0.015, bowBaseY + 0.004, sa * 0.015),
+    ]);
+    const loopSide = new THREE.Vector3(-sa, 0, ca);
+    bowParts.push(buildSatinRibbonTube(loopCurve, 22, cfg.halfW, 0.009, loopSide, 10));
+  }
+
+  // Two short gracefully draped ribbon tails resting on the lid top
+  const tailAngles = [Math.PI * 0.5 + 0.24, -Math.PI * 0.5 - 0.24];
+  for (let i = 0; i < tailAngles.length; i++) {
+    const a = tailAngles[i];
+    const ca = Math.cos(a);
+    const sa = Math.sin(a);
+    const tailCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(ca * 0.018, bowBaseY + 0.010, sa * 0.018),
+      new THREE.Vector3(ca * 0.088, bowBaseY + 0.018, sa * 0.088),
+      new THREE.Vector3(ca * 0.155, bowBaseY + 0.002, sa * 0.155),
+    ]);
+    const tailSide = new THREE.Vector3(-sa, 0, ca);
+    bowParts.push(buildSatinRibbonTube(tailCurve, 12, 0.025, 0.006, tailSide, 8));
+  }
+
+  // Plump central silk ribbon knot pillow
+  const knotGeo = new THREE.SphereGeometry(0.044, 18, 14);
+  knotGeo.scale(1.12, 0.84, 1.06);
+  knotGeo.translate(0, bowBaseY + 0.018, 0);
+  bowParts.push(knotGeo);
+
+  const giftBowGeo = mergeSimpleGeometries(bowParts);
+
+  return {
+    giftBoxGeo,
+    giftLidGeo,
+    giftRibbonGeo,
+    giftBowGeo,
+  };
+}
+
+/**
+ * Smooth 5-point beveled 3D crystal star for the Christmas tree topper (centered at origin).
+ */
+function buildStarTopperGeometry() {
+  const outerR = 0.245;
+  const innerR = 0.106;
+  const rawPts = [];
+  const radii = [];
+
+  for (let i = 0; i < 10; i++) {
+    const isOuter = i % 2 === 0;
+    const r = isOuter ? outerR : innerR;
+    const angle = Math.PI * 0.5 + (i / 10) * Math.PI * 2;
+    rawPts.push([Math.cos(angle) * r, Math.sin(angle) * r]);
+    radii.push(isOuter ? 0.016 : 0.024);
+  }
+
+  const filleted = filletClosedPolygon(rawPts, 0.018, radii, 5);
+  const shape = pointsToShape(ensureWinding(dedupeNearbyPoints(filleted), true));
+
+  const geo = new THREE.ExtrudeGeometry(shape, {
+    depth: 0.032,
+    bevelEnabled: true,
+    bevelThickness: 0.044,
+    bevelSize: 0.020,
+    bevelSegments: 6,
+    curveSegments: 16,
+  });
+  geo.computeBoundingBox();
+  const bb = geo.boundingBox;
+  geo.translate(
+    -(bb.min.x + bb.max.x) * 0.5,
+    -(bb.min.y + bb.max.y) * 0.5,
+    -(bb.min.z + bb.max.z) * 0.5
+  );
+  geo.computeVertexNormals();
+  geo.computeBoundingSphere();
+  return geo;
+}
+
+/**
+ * Lightweight sleek cluster of 5 curved, tapered 3D grass blades with smooth V-fold cross-section,
+ * vertex color gradient (deep pine root -> frosted moonlit tip) and `aTipFactor` attribute (0..1)
+ * for subtle shader wind sway & frost rim glow.
+ */
+function buildGrassTuftGeometry() {
+  const blades = [
+    { angle: 0.12, height: 0.34, lean: 0.14, width: 0.042, offsetR: 0.022 },
+    { angle: 1.38, height: 0.40, lean: 0.16, width: 0.045, offsetR: 0.026 },
+    { angle: 2.62, height: 0.30, lean: 0.13, width: 0.038, offsetR: 0.020 },
+    { angle: 3.85, height: 0.37, lean: 0.15, width: 0.044, offsetR: 0.025 },
+    { angle: 5.14, height: 0.27, lean: 0.12, width: 0.036, offsetR: 0.018 },
+  ];
+
+  const segs = 5; // 5 height rings + 1 tip point
+  const positions = [];
+  const uvs = [];
+  const colors = [];
+  const tipFactors = [];
+  const indices = [];
+
+  // Root: deep nocturnal pine, Mid: rich forest emerald, Tip: moonlit frost-mint
+  const cRoot = [0.04, 0.14, 0.095];
+  const cMid = [0.10, 0.33, 0.21];
+  const cTip = [0.48, 0.78, 0.68];
+
+  const sampleColor = (t) => {
+    if (t < 0.55) {
+      const k = t / 0.55;
+      return [
+        cRoot[0] + (cMid[0] - cRoot[0]) * k,
+        cRoot[1] + (cMid[1] - cRoot[1]) * k,
+        cRoot[2] + (cMid[2] - cRoot[2]) * k,
+      ];
+    }
+    const k = (t - 0.55) / 0.45;
+    const s = k * k;
+    return [
+      cMid[0] + (cTip[0] - cMid[0]) * s,
+      cMid[1] + (cTip[1] - cMid[1]) * s,
+      cMid[2] + (cTip[2] - cMid[2]) * s,
+    ];
+  };
+
+  for (let b = 0; b < blades.length; b++) {
+    const spec = blades[b];
+    const ca = Math.cos(spec.angle);
+    const sa = Math.sin(spec.angle);
+    // Side vector perpendicular to radial outward lean direction
+    const sx = -sa;
+    const sz = ca;
+    const baseX = ca * spec.offsetR;
+    const baseZ = sa * spec.offsetR;
+
+    const bladeStart = positions.length / 3;
+
+    // 5 rows (i = 0..4), 3 vertices per row (left, center spine, right)
+    for (let i = 0; i < segs; i++) {
+      const t = i / segs; // 0.0, 0.2, 0.4, 0.6, 0.8
+      const y = spec.height * (t - 0.06 * t * t * t);
+      const out = spec.lean * (t * t * 0.85 + t * 0.15);
+      const halfW = spec.width * 0.5 * (1.0 - t * 0.72) * (0.88 + 0.12 * Math.sin(t * Math.PI));
+      const keel = halfW * 0.32; // subtle curved V-fold for real 3D specular highlights
+      const col = sampleColor(t);
+
+      const cx = baseX + ca * out;
+      const cz = baseZ + sa * out;
+
+      // Left edge
+      positions.push(cx - sx * halfW, y, cz - sz * halfW);
+      uvs.push(0.0, t);
+      colors.push(col[0], col[1], col[2]);
+      tipFactors.push(t);
+
+      // Center spine (slightly pushed outward for crisp blade curvature)
+      positions.push(cx + ca * keel, y, cz + sa * keel);
+      uvs.push(0.5, t);
+      colors.push(col[0] * 1.12, col[1] * 1.12, col[2] * 1.12);
+      tipFactors.push(t);
+
+      // Right edge
+      positions.push(cx + sx * halfW, y, cz + sz * halfW);
+      uvs.push(1.0, t);
+      colors.push(col[0], col[1], col[2]);
+      tipFactors.push(t);
+    }
+
+    // Tapered tip vertex (t = 1.0)
+    const tipIdx = positions.length / 3;
+    const tipCol = sampleColor(1.0);
+    positions.push(baseX + ca * spec.lean, spec.height * 0.94, baseZ + sa * spec.lean);
+    uvs.push(0.5, 1.0);
+    colors.push(tipCol[0], tipCol[1], tipCol[2]);
+    tipFactors.push(1.0);
+
+    // Connect quads between consecutive 3-vertex rows
+    for (let i = 0; i < segs - 1; i++) {
+      const r0 = bladeStart + i * 3;
+      const r1 = bladeStart + (i + 1) * 3;
+      // Left strip
+      indices.push(r0, r0 + 1, r1);
+      indices.push(r0 + 1, r1 + 1, r1);
+      // Right strip
+      indices.push(r0 + 1, r0 + 2, r1 + 1);
+      indices.push(r0 + 2, r1 + 2, r1 + 1);
+    }
+
+    // Connect top row to tip point
+    const topRow = bladeStart + (segs - 1) * 3;
+    indices.push(topRow, topRow + 1, tipIdx);
+    indices.push(topRow + 1, topRow + 2, tipIdx);
+  }
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  geo.setAttribute('aTipFactor', new THREE.Float32BufferAttribute(tipFactors, 1));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+  geo.computeBoundingSphere();
+  return geo;
+}
+
+function bakeHolidayGeometries() {
+  const giftGeos = buildGiftBoxGeometries();
+  const starTopperGeo = buildStarTopperGeometry();
+  const grassTuftGeo = buildGrassTuftGeometry();
+  return {
+    ...giftGeos,
+    starTopperGeo,
+    grassTuftGeo,
+  };
+}
+
+/* ============================================================================
    MAIN ASYNC BAKER (4 Smooth requestAnimationFrame-Yielded Stages)
 ============================================================================ */
 
@@ -1527,37 +2028,39 @@ export async function bakeStudioAssets(renderer, onProgress) {
   report(0.06, '初始化 Cupertino 光学工作室环境...');
   await yieldFrame();
 
-  // Stage 1: Studio HDR PMREM Environment Maps
-  const { envDarkRT, envLightRT, envDark, envLight } = bakeStudioEnvironments(renderer);
-  report(0.32, '烘焙液态玻璃 HDR 柔光棚反射...');
+  // Stage 1: Studio HDR PMREM Environment Map (Obsidian Dark Pro Studio Only)
+  const { envDarkRT, envDark } = bakeStudioEnvironments(renderer);
+  report(0.28, '烘焙液态玻璃 HDR 柔光棚反射...');
   await yieldFrame();
 
-  // Stage 2: Procedural PBR & Sprite Textures
+  // Stage 2: Procedural PBR, Nocturnal Meadow & Sprite Textures
   const noiseTex = bakePeriodicNoiseTexture(512);
   const { titaniumNormalTex, titaniumRoughTex } = bakeTitaniumTextures(512);
   const fleshTex = bakeFleshTexture(512);
   const particleTex = bakeParticleTexture(128);
-  report(0.62, '生成拉丝钛金属与果肉微观材质...');
+  const grassGroundTex = bakeGrassGroundTexture(512);
+  report(0.58, '生成拉丝钛金属、霜绿草地与果肉材质...');
   await yieldFrame();
 
   // Stage 3: Smooth Rounded Beveled 3D SF-Pro Digit Geometries
   const digitGeometries = bakeDigitGeometries();
-  report(0.84, '雕刻 3D 液态玻璃倒计时数字...');
+  report(0.80, '雕刻 3D 液态玻璃倒计时数字...');
   await yieldFrame();
 
-  // Stage 4: Smooth Sculpted 3D Apple, Half, Giant Wedge & Leaf Geometries
+  // Stage 4: Smooth Sculpted 3D Apple, Gift Box, Christmas Star & Grass Tuft Geometries
   const appleGeos = bakeAppleGeometries();
+  const holidayGeos = bakeHolidayGeometries();
   report(1.0, '舞台准备就绪');
   await yieldFrame();
 
   return {
     envDark,
-    envLight,
     noiseTex,
     titaniumNormalTex,
     titaniumRoughTex,
     fleshTex,
     particleTex,
+    grassGroundTex,
     digitGeometries,
     wholeAppleGeo: appleGeos.wholeAppleGeo,
     halfAppleSkinGeo: appleGeos.halfAppleSkinGeo,
@@ -1566,14 +2069,20 @@ export async function bakeStudioAssets(renderer, onProgress) {
     wedgeCutGeo: appleGeos.wedgeCutGeo,
     leafGeo: appleGeos.leafGeo,
     stemGeo: appleGeos.stemGeo,
+    giftBoxGeo: holidayGeos.giftBoxGeo,
+    giftLidGeo: holidayGeos.giftLidGeo,
+    giftRibbonGeo: holidayGeos.giftRibbonGeo,
+    giftBowGeo: holidayGeos.giftBowGeo,
+    starTopperGeo: holidayGeos.starTopperGeo,
+    grassTuftGeo: holidayGeos.grassTuftGeo,
     dispose() {
       envDarkRT.dispose();
-      envLightRT.dispose();
       noiseTex.dispose();
       titaniumNormalTex.dispose();
       titaniumRoughTex.dispose();
       fleshTex.dispose();
       particleTex.dispose();
+      grassGroundTex.dispose();
       for (const k of Object.keys(digitGeometries)) {
         digitGeometries[k].dispose();
       }
@@ -1584,6 +2093,12 @@ export async function bakeStudioAssets(renderer, onProgress) {
       appleGeos.wedgeCutGeo.dispose();
       appleGeos.leafGeo.dispose();
       appleGeos.stemGeo.dispose();
+      holidayGeos.giftBoxGeo.dispose();
+      holidayGeos.giftLidGeo.dispose();
+      holidayGeos.giftRibbonGeo.dispose();
+      holidayGeos.giftBowGeo.dispose();
+      holidayGeos.starTopperGeo.dispose();
+      holidayGeos.grassTuftGeo.dispose();
     },
   };
 }
