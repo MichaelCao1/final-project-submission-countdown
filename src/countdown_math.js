@@ -6,8 +6,8 @@
 export const MAX_APPLES = 24;
 export const MAX_HALVES = 10;
 export const MAX_GIFTS = 6;
-export const GIANT_APPLE_CHANCE = 0.03;
-export const GIFT_DROP_CHANCE = 0.015;
+export const GIANT_APPLE_CHANCE = 0.05;
+export const GIFT_DROP_CHANCE = 0.08;
 export const GIFT_POP_CHANCE = 0.72;
 export const GIFT_BONUS_MS = 60000;
 export const GIFT_SCAM_DELAY_MS = 10000;

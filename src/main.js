@@ -489,7 +489,7 @@ async function boot() {
     const barRight = clamp(rawRightX, barLeft + minBarW, viewW - minMargin);
     const barWidth = Math.max(minBarW, barRight - barLeft);
 
-    // Anchor +1:00 bonus toast cleanly ABOVE the 3D countdown digits (above minutes/seconds)
+    // Anchor BOTH +1:00 bonus toast and the 10s scam banner cleanly ABOVE the 3D countdown digits
     bonusAnchorX = clamp(clockTopX, viewW * 0.32, viewW - 72);
     bonusAnchorY = clamp(clockTopPx - (isCompact ? 26 : 30), isCompact ? 96 : 84, Math.max(96, barTopPx - 110));
 
@@ -500,16 +500,13 @@ async function boot() {
       Math.max(clockBotPx + 40, viewH - (isCompact ? 60 : 68))
     );
 
-    // Position the crimson-gold scam banner cleanly in the open zone below the 3D clock
+    // Place the crimson-gold scam banner in the same zone ABOVE the 3D countdown digits
     const scamBannerH = isCompact ? 34 : 38;
-    const corridorGap = barTopPx - clockBotPx;
-    let scamY;
-    if (corridorGap >= scamBannerH + 28) {
-      const belowClock = clockBotPx + Math.min(22, (corridorGap - scamBannerH) * 0.34);
-      scamY = clamp(belowClock, isCompact ? 84 : 70, barTopPx - scamBannerH - 22);
-    } else {
-      scamY = clamp(clockTopPx - 42, isCompact ? 84 : 70, viewH * 0.42);
-    }
+    const scamY = clamp(
+      clockTopPx - scamBannerH - (isCompact ? 18 : 22),
+      isCompact ? 80 : 68,
+      Math.max(isCompact ? 80 : 68, clockTopPx - scamBannerH - 10)
+    );
 
     // Round to 0.5px to avoid pointless style writes at steady state
     const rL = Math.round(barLeft * 2) * 0.5;

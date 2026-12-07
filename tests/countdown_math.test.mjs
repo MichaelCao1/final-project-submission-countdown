@@ -36,8 +36,8 @@ test('exported constants and BAR_CONFIG invariants', () => {
   assert.equal(MAX_APPLES, 24);
   assert.equal(MAX_HALVES, 10);
   assert.equal(MAX_GIFTS, 6);
-  assert.equal(GIANT_APPLE_CHANCE, 0.03);
-  assert.equal(GIFT_DROP_CHANCE, 0.015);
+  assert.equal(GIANT_APPLE_CHANCE, 0.05);
+  assert.equal(GIFT_DROP_CHANCE, 0.08);
   assert.equal(GIFT_POP_CHANCE, 0.72);
   assert.equal(GIFT_BONUS_MS, 60000);
   assert.equal(GIFT_SCAM_DELAY_MS, 10000);
@@ -205,7 +205,7 @@ test('computeCountdown: progress bounds [0, 1] across Dec 8 & Date/invalid input
   assert.ok(fromNaN.progressRatio >= 0 && fromNaN.progressRatio <= 1);
 });
 
-test('rollTreeDrop: ALWAYS isSplit === false, 3% Giant, 1.5% Gift Box, weighted normal apples, forceGiant & forceGift', () => {
+test('rollTreeDrop: ALWAYS isSplit === false, 5% Giant, 8% Gift Box, weighted normal apples, forceGiant & forceGift', () => {
   let giantCount = 0;
   let giftCount = 0;
   const counts = { ruby: 0, silver: 0, jade: 0, giant: 0, gift: 0 };

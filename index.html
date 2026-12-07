@@ -193,8 +193,8 @@
 
     .brand-lockup {
       display: flex;
-      align-items: baseline;
-      gap: 12px;
+      align-items: center;
+      gap: 14px;
       min-width: 0;
       flex-wrap: wrap;
       pointer-events: none;
@@ -202,16 +202,22 @@
 
     .brand-lockup h1 {
       font-family: var(--font-display);
-      font-size: var(--text-lg);
+      font-size: 0.8125rem;
       font-weight: 600;
-      letter-spacing: -0.022em;
+      letter-spacing: 0.11em;
+      text-transform: uppercase;
       color: var(--ink-primary);
-      line-height: 1.25;
+      line-height: 1.12;
       white-space: nowrap;
       display: inline-flex;
-      align-items: baseline;
-      flex-wrap: nowrap;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 1px;
       text-shadow: var(--caption-shadow);
+    }
+
+    .brand-lockup h1 .shimmer-text {
+      display: block;
     }
 
     /* Signature GPT / Agent Harness Sweeping Light Shimmer */
@@ -778,20 +784,21 @@
       }
 
       .brand-lockup h1 {
-        grid-column: 1 / -1;
+        grid-column: 1;
         grid-row: 1;
-        font-size: clamp(0.95rem, 4.3vw, 1.05rem);
+        font-size: 0.78rem;
+        letter-spacing: 0.10em;
       }
 
       .date-meta {
-        grid-column: 1;
+        grid-column: 1 / -1;
         grid-row: 2;
         font-size: var(--text-xs);
       }
 
       .glass-controls {
         grid-column: 2;
-        grid-row: 2;
+        grid-row: 1;
         justify-self: end;
         gap: 6px;
       }
@@ -904,7 +911,10 @@
     <!-- Top Bar -->
     <header class="top-bar">
       <div class="brand-lockup">
-        <h1><span class="shimmer-text">Final Screening Countdown</span></h1>
+        <h1>
+          <span class="shimmer-text">FINAL</span>
+          <span class="shimmer-text">SCREENING</span>
+        </h1>
         <span class="date-meta" id="dateMeta">Syncing…</span>
       </div>
 

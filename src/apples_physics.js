@@ -412,7 +412,14 @@ export function createApplePhysics({
   const cbTimeScam = typeof callbacks.onTimeScam === 'function' ? callbacks.onTimeScam : null;
   const cbSfx = typeof callbacks.onSfx === 'function' ? callbacks.onSfx : null;
 
+  let lastGlobalBounceSfxMs = 0;
+
   const emitSfx = (event, data) => {
+    if (event === 'glassBounce') {
+      const now = performance.now();
+      if (now - lastGlobalBounceSfxMs < 55) return;
+      lastGlobalBounceSfxMs = now;
+    }
     if (cbSfx) cbSfx(event, data);
   };
 
@@ -707,6 +714,7 @@ export function createApplePhysics({
       hitVelX: 0,
       hitVelY: 0,
       grounded: false,
+      supported: false,
       hasLandedOnce: false,
       timeSinceLanded: 0,
       useHeroArcGravity: false,
@@ -792,6 +800,7 @@ export function createApplePhysics({
       hitVelX: 0,
       hitVelY: 0,
       grounded: false,
+      supported: false,
       hasLandedOnce: false,
       timeSinceLanded: 0,
       useHeroArcGravity: false,
@@ -900,6 +909,7 @@ export function createApplePhysics({
       lidTiltVel: 0,
       lastSliceAttemptMs: 0,
       grounded: false,
+      supported: false,
       hasLandedOnce: false,
       timeSinceLanded: 0,
       useHeroArcGravity: false,
@@ -3576,7 +3586,7 @@ export function createApplePhysics({
   /* --------------------------------------------------------------------------
      3D CHRISTMAS TREE COLLISION VOLUME & BOUNCE RESPONSE (Zero Allocations)
   -------------------------------------------------------------------------- */
-  function resolveTreeCollision(b, isDragged, nowMs) {
+  function resolveTreeCollision(b, isDragged, nowMs, allowFeedback = true) {
     if (!b || !b.active || b.retiring) return false;
     if (!isDragged && b.treeCollideGrace > 0) return false;
     if (bulletTime.active && b === bulletTime.targetApple) return false;
@@ -3636,18 +3646,22 @@ export function createApplePhysics({
         if (vn < 0) {
           const impact = -vn;
           if (impact > strongestImpact) strongestImpact = impact;
-          const rest = b.isGiant ? 0.42 : b.kind === 'gift' ? 0.40 : 0.50;
+          const rest = impact > 0.85 ? (b.isGiant ? 0.38 : b.kind === 'gift' ? 0.36 : 0.44) : 0.0;
           b.vx -= (1 + rest) * vn * nx;
           b.vy -= (1 + rest) * vn * ny;
           b.vz -= (1 + rest) * vn * nz * 0.35;
-          b.omegaZ = clamp(b.omegaZ + (ny * b.vx - nx * b.vy) * 0.75, -12, 12);
-          b.squashVel -= clamp(impact * 0.36, 0.22, 1.8);
+          if (impact > 0.85) {
+            b.omegaZ = clamp(b.omegaZ + clamp((ny * b.vx - nx * b.vy) * 0.45, -3.0, 3.0), -8, 8);
+            b.squashVel -= clamp(impact * 0.34, 0.22, 1.7);
+          } else {
+            b.omegaZ *= 0.80;
+          }
           b.useHeroArcGravity = false;
         }
       }
     }
 
-    if (hitAny && strongestImpact > 0.32 && nowMs - b.lastTreeHitMs > 135) {
+    if (allowFeedback && hitAny && strongestImpact > 1.15 && nowMs - b.lastTreeHitMs > 260) {
       b.lastTreeHitMs = nowMs;
       const norm = clamp(strongestImpact / 5.5, 0.25, 1.35);
       const massBoost = b.isGiant ? 1.55 : b.kind === 'gift' ? 1.15 : 0.85;
@@ -3665,9 +3679,9 @@ export function createApplePhysics({
         0.048,
         false
       );
-      if (nowMs - b.lastBounceSfxMs > 120) {
+      if (nowMs - b.lastBounceSfxMs > 220) {
         b.lastBounceSfxMs = nowMs;
-        emitSfx('glassBounce', { intensity: clamp(norm * 0.65, 0.18, 0.85), isGiant: b.isGiant });
+        emitSfx('glassBounce', { intensity: clamp(norm * 0.6, 0.18, 0.8), isGiant: b.isGiant });
       }
     }
 
@@ -3817,7 +3831,7 @@ export function createApplePhysics({
         spawnSparkBurst(b.x, b.y - b.radius * 0.7, b.z + 0.1, 16, '#ffd60a', 1.4, 4.2, 0.08, false);
       }
 
-      if (nowMs - b.lastBounceSfxMs > 95) {
+      if (impactSpeed > 1.15 && nowMs - b.lastBounceSfxMs > 180) {
         b.lastBounceSfxMs = nowMs;
         emitSfx('glassBounce', { intensity: normIntensity, isGiant: b.isGiant });
       }
@@ -3827,32 +3841,43 @@ export function createApplePhysics({
       b.timeSinceLanded += simDt;
     }
 
-    // 3D Spin integration + rolling friction + upright settle
-    if (!b.grounded) {
+    // 3D Spin integration + rolling friction + upper-stack damping (prevents runaway pile spin!)
+    const isResting = b.grounded || b.supported;
+    b.omegaX = clamp(b.omegaX, -10, 10);
+    b.omegaY = clamp(b.omegaY, -10, 10);
+    b.omegaZ = clamp(b.omegaZ, -10, 10);
+
+    if (!isResting) {
+      const airDamp = Math.max(0, 1 - 1.2 * simDt);
+      b.omegaX *= airDamp;
+      b.omegaY *= airDamp;
+      b.omegaZ *= airDamp;
       b.rx += b.omegaX * simDt;
       b.ry += b.omegaY * simDt;
       b.rz += b.omegaZ * simDt;
     } else if (b.kind === 'gift') {
       // Gift box quickly settles flat on its base so the bow stands proud & upright!
-      b.omegaX *= Math.max(0, 1 - 9.0 * simDt);
-      b.omegaY *= Math.max(0, 1 - 6.5 * simDt);
-      b.omegaZ *= Math.max(0, 1 - 9.0 * simDt);
+      b.omegaX *= Math.max(0, 1 - 9.5 * simDt);
+      b.omegaY *= Math.max(0, 1 - 7.5 * simDt);
+      b.omegaZ *= Math.max(0, 1 - 9.5 * simDt);
       b.rx = (((b.rx + Math.PI) % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2) - Math.PI;
       b.rz = (((b.rz + Math.PI) % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2) - Math.PI;
       b.rx *= Math.max(0, 1 - 8.5 * simDt);
       b.rz *= Math.max(0, 1 - 8.5 * simDt);
       b.ry += b.omegaY * simDt;
 
-      if (Math.abs(b.vx) < 0.04) b.vx = 0;
-      if (Math.abs(b.omegaX) < 0.05) b.omegaX = 0;
-      if (Math.abs(b.omegaY) < 0.05) b.omegaY = 0;
-      if (Math.abs(b.omegaZ) < 0.05) b.omegaZ = 0;
+      if (Math.abs(b.vx) < 0.05) b.vx = 0;
+      if (Math.abs(b.omegaX) < 0.06) b.omegaX = 0;
+      if (Math.abs(b.omegaY) < 0.06) b.omegaY = 0;
+      if (Math.abs(b.omegaZ) < 0.06) b.omegaZ = 0;
     } else {
-      // Natural rolling coupled to horizontal velocity for apples & slices
-      const targetOmegaZ = -b.vx / Math.max(0.1, b.radius);
-      b.omegaZ += (targetOmegaZ - b.omegaZ) * Math.min(1, simDt * 8.0);
-      b.omegaX *= Math.max(0, 1 - 6.5 * simDt);
-      b.omegaY *= Math.max(0, 1 - 5.5 * simDt);
+      // Resting on bar OR perched on upper layers of a stack: damp cleanly to rock-steady stillness
+      const linDamp = b.supported && !b.grounded ? Math.max(0, 1 - 8.0 * simDt) : 1.0;
+      b.vx *= linDamp;
+      const targetOmegaZ = Math.abs(b.vx) > 0.08 ? clamp(-b.vx / Math.max(0.12, b.radius), -8, 8) : 0;
+      b.omegaZ += (targetOmegaZ - b.omegaZ) * Math.min(1, simDt * 10.5);
+      b.omegaX *= Math.max(0, 1 - 8.5 * simDt);
+      b.omegaY *= Math.max(0, 1 - 7.5 * simDt);
       b.rx += b.omegaX * simDt;
       b.ry += b.omegaY * simDt;
       b.rz += b.omegaZ * simDt;
@@ -3864,11 +3889,11 @@ export function createApplePhysics({
         b.rz = wrappedRz * Math.max(0, 1 - 2.2 * simDt);
       }
 
-      // Micro-sleep damping to keep 24-apple stacks completely rock-steady
-      if (Math.abs(b.vx) < 0.035) b.vx = 0;
-      if (Math.abs(b.omegaX) < 0.05) b.omegaX = 0;
-      if (Math.abs(b.omegaY) < 0.05) b.omegaY = 0;
-      if (Math.abs(b.omegaZ) < 0.05) b.omegaZ = 0;
+      // Micro-sleep damping so multi-layer stacks never jitter or spin up
+      if (Math.abs(b.vx) < 0.055) b.vx = 0;
+      if (Math.abs(b.omegaX) < 0.08) b.omegaX = 0;
+      if (Math.abs(b.omegaY) < 0.08) b.omegaY = 0;
+      if (Math.abs(b.omegaZ) < 0.08) b.omegaZ = 0;
     }
 
     // Giant Apple trailing airborne sparkles!
@@ -3903,6 +3928,9 @@ export function createApplePhysics({
 
   function resolvePairwiseCollisions(barBounceY, nowMs) {
     const count = _activeBodies.length;
+    for (let i = 0; i < count; i++) {
+      _activeBodies[i].supported = false;
+    }
     if (count < 2) return;
 
     const iterations = 3;
@@ -3955,9 +3983,16 @@ export function createApplePhysics({
           if (a.y < aFloor) a.y = aFloor;
           if (b.y < bFloor) b.y = bFloor;
 
+          // Mark upper-layer stacked bodies as supported so they damp cleanly & never spin up!
+          if (ny > 0.32 && (a.grounded || a.supported)) {
+            b.supported = true;
+          } else if (ny < -0.32 && (b.grounded || b.supported)) {
+            a.supported = true;
+          }
+
           // Keep pairwise pushes from forcing items through the Christmas tree collider
-          if (a.treeCollideGrace <= 0) resolveTreeCollision(a, aDragged, nowMs);
-          if (b.treeCollideGrace <= 0) resolveTreeCollision(b, bDragged, nowMs);
+          if (a.treeCollideGrace <= 0) resolveTreeCollision(a, aDragged, nowMs, false);
+          if (b.treeCollideGrace <= 0) resolveTreeCollision(b, bDragged, nowMs, false);
 
           // Velocity impulse on first solver iteration
           if (iter === 0) {
@@ -3967,7 +4002,9 @@ export function createApplePhysics({
             const velAlongNormal = rvx * nx + rvy * ny + rvz * nz;
 
             if (velAlongNormal < 0) {
-              const e = Math.abs(velAlongNormal) > 0.65 ? 0.34 : 0.08;
+              const impactSpeed = -velAlongNormal;
+              const isDynamicHit = impactSpeed > 0.85;
+              const e = isDynamicHit ? 0.30 : 0.0;
               const jImp = (-(1 + e) * velAlongNormal) / invSum;
               a.vx -= jImp * nx * invMassA;
               a.vy -= jImp * ny * invMassA;
@@ -3976,13 +4013,23 @@ export function createApplePhysics({
               b.vy += jImp * ny * invMassB;
               b.vz += jImp * nz * invMassB * 0.4;
 
-              // Tangential spin coupling
-              const tx = -ny;
-              const ty = nx;
-              const vt = rvx * tx + rvy * ty;
-              const spinKick = clamp(vt * 0.6, -4.0, 4.0);
-              if (a.kind !== 'gift') a.omegaZ += spinKick * 0.35;
-              if (b.kind !== 'gift') b.omegaZ -= spinKick * 0.35;
+              // Only couple tangential spin on genuine dynamic collisions; damp resting stack contacts!
+              if (isDynamicHit) {
+                const tx = -ny;
+                const ty = nx;
+                const vt = rvx * tx + rvy * ty;
+                if (Math.abs(vt) > 0.55) {
+                  const spinKick = clamp(vt * 0.32, -2.2, 2.2);
+                  if (a.kind !== 'gift') a.omegaZ = clamp(a.omegaZ + spinKick * 0.28, -9, 9);
+                  if (b.kind !== 'gift') b.omegaZ = clamp(b.omegaZ - spinKick * 0.28, -9, 9);
+                }
+              } else {
+                // Resting contact friction inside stacks: calm down micro-jitter & spin!
+                a.vx *= 0.90;
+                b.vx *= 0.90;
+                if (a.kind !== 'gift') a.omegaZ *= 0.82;
+                if (b.kind !== 'gift') b.omegaZ *= 0.82;
+              }
             }
           }
         }
