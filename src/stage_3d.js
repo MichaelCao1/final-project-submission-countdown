@@ -1670,6 +1670,15 @@ export function createStage3D(scene, bakedAssets) {
     treeSquashVel += 1.45;
   }
 
+  // Physical collision reaction when an apple, giant apple, or gift box bumps the tree
+  // (intentionally does NOT reset the user's unclicked 30s idle timer)
+  function nudgeTreeCollision(dir = 1, strength = 1.0) {
+    const sign = dir >= 0 ? 1 : -1;
+    const s = clamp(Number.isFinite(strength) ? strength : 1.0, 0.25, 2.2);
+    treeSwayVel += sign * 0.95 * s;
+    treeSquashVel += 0.65 * s;
+  }
+
   function impulseBar(strength = 1.0, impactX = 0, colorHex = '#5ac8fa') {
     const s = clamp(Number.isFinite(strength) ? strength : 1.0, 0.2, 3.2);
     barDipVel -= 1.35 * s;
@@ -1926,8 +1935,8 @@ export function createStage3D(scene, bakedAssets) {
     treeSquashVel += squashAcc * scaledDt;
     treeSquash += treeSquashVel * scaledDt;
 
-    // 10s idle nudge: if user stays still or hasn't clicked the Christmas tree for 10s,
-    // pop slightly bigger then shrink back down periodically to playfully invite a click!
+    // 30s idle nudge: if user stays still or hasn't clicked the Christmas tree for 30s,
+    // gently pop slightly bigger then shrink back down every 15s!
     if (timeScale >= 0.5 && chargeGlowTarget <= 0.01) {
       treeIdleSec += safeDt;
     }
@@ -2013,6 +2022,7 @@ export function createStage3D(scene, bakedAssets) {
     pickTreeSlot,
     getCanopySpawnPos,
     impulseTree,
+    nudgeTreeCollision,
     impulseBar,
     setChargeGlow,
     resetTreeIdle,

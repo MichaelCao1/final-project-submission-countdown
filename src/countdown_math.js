@@ -6,8 +6,8 @@
 export const MAX_APPLES = 24;
 export const MAX_HALVES = 10;
 export const MAX_GIFTS = 6;
-export const GIANT_APPLE_CHANCE = 0.08;
-export const GIFT_DROP_CHANCE = 0.16;
+export const GIANT_APPLE_CHANCE = 0.03;
+export const GIFT_DROP_CHANCE = 0.015;
 export const GIFT_POP_CHANCE = 0.72;
 export const GIFT_BONUS_MS = 60000;
 export const GIFT_SCAM_DELAY_MS = 10000;
@@ -16,9 +16,14 @@ export const BULLET_TIME_DURATION = 2.4;
 export const BULLET_TIME_SCALE = 0.085;
 export const GIANT_CHUNK_MIN = 5;
 export const GIANT_CHUNK_MAX = 6;
-export const TREE_IDLE_DELAY_SEC = 10.0;
-export const TREE_IDLE_REPEAT_SEC = 4.6;
-export const TREE_IDLE_PULSE_DUR_SEC = 0.64;
+export const TREE_IDLE_DELAY_SEC = 30.0;
+export const TREE_IDLE_REPEAT_SEC = 15.0;
+export const TREE_IDLE_PULSE_DUR_SEC = 0.60;
+
+export const TARGET_MONTH_INDEX = 11; // December (0-indexed)
+export const TARGET_DAY = 8;
+export const TARGET_HOUR = 13;
+export const TARGET_MINUTE = 0;
 
 export const BAR_CONFIG = Object.freeze({
   centerY: -0.78,
@@ -33,14 +38,29 @@ export const BAR_CONFIG = Object.freeze({
   clockYPortrait: 3.30,
 });
 
-const WEEKDAYS = Object.freeze([
-  '星期日',
-  '星期一',
-  '星期二',
-  '星期三',
-  '星期四',
-  '星期五',
-  '星期六',
+const WEEKDAYS_SHORT = Object.freeze([
+  'Sun',
+  'Mon',
+  'Tue',
+  'Wed',
+  'Thu',
+  'Fri',
+  'Sat',
+]);
+
+const MONTHS_SHORT = Object.freeze([
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec',
 ]);
 
 const COMBO_TIERS = Object.freeze([
@@ -60,9 +80,10 @@ function clamp(v, lo, hi) {
 }
 
 /**
- * Computes today's countdown to 23:59:00.000 local time + optional bonusTimeMs
+ * Computes countdown to Dec 8, 13:00:00.000 local time + optional bonusTimeMs
  * (e.g. +60_000 ms from a popped Christmas Gift Box, which adds +1 full minute
  * cleanly to hrs/mins/secs AND shifts progressRatio/progressPct accordingly).
+ * Progress spans Dec 8 00:00:00 -> Dec 8 13:00:00 (+ bonusTimeMs).
  * @param {number|Date} [nowMs=Date.now()]
  * @param {number} [bonusTimeMs=0]
  */
@@ -81,17 +102,25 @@ export function computeCountdown(nowMs = Date.now(), bonusTimeMs = 0) {
   const month = now.getMonth();
   const day = now.getDate();
 
-  const startOfDayMs = new Date(year, month, day, 0, 0, 0, 0).getTime();
-  const baseTargetMs = new Date(year, month, day, 23, 59, 0, 0).getTime();
+  const startOfWindowMs = new Date(year, TARGET_MONTH_INDEX, TARGET_DAY, 0, 0, 0, 0).getTime();
+  const baseTargetMs = new Date(
+    year,
+    TARGET_MONTH_INDEX,
+    TARGET_DAY,
+    TARGET_HOUR,
+    TARGET_MINUTE,
+    0,
+    0
+  ).getTime();
   const effectiveTargetMs = baseTargetMs + bonus;
 
-  const totalDayMs = Math.max(1, effectiveTargetMs - startOfDayMs);
+  const totalWindowMs = Math.max(1, effectiveTargetMs - startOfWindowMs);
   const rawRemainingMs = effectiveTargetMs - ms;
   const isReached = rawRemainingMs <= 0;
   const remainingMs = Math.max(0, rawRemainingMs);
-  const elapsedMs = clamp(ms - startOfDayMs, 0, totalDayMs);
+  const elapsedMs = clamp(ms - startOfWindowMs, 0, totalWindowMs);
 
-  const progressRatio = clamp((ms - startOfDayMs) / totalDayMs, 0, 1);
+  const progressRatio = clamp((ms - startOfWindowMs) / totalWindowMs, 0, 1);
   const progressPct = progressRatio * 100;
 
   const totalSec = isReached ? 0 : Math.ceil(remainingMs / 1000);
@@ -99,24 +128,24 @@ export function computeCountdown(nowMs = Date.now(), bonusTimeMs = 0) {
   const mins = Math.floor((totalSec % 3600) / 60);
   const secs = totalSec % 60;
 
-  const hStr = pad2(hrs);
+  const hStr = pad2(Math.min(99, hrs));
   const mStr = pad2(mins);
   const sStr = pad2(secs);
 
   const isFinalHour = !isReached && remainingMs <= 3600 * 1000;
 
-  const dateLabel = `${year}年${month + 1}月${day}日 ${WEEKDAYS[now.getDay()]}`;
-  const clockLabel = `当前 ${pad2(now.getHours())}:${pad2(now.getMinutes())}:${pad2(now.getSeconds())}`;
+  const dateLabel = `${MONTHS_SHORT[month]} ${day}, ${year} · ${WEEKDAYS_SHORT[now.getDay()]}`;
+  const clockLabel = `${pad2(now.getHours())}:${pad2(now.getMinutes())}:${pad2(now.getSeconds())}`;
 
   let statusLabel;
   if (isReached) {
-    statusLabel = '今日 23:59 已到达，晚安';
+    statusLabel = 'Final Screening time reached';
   } else if (hrs === 0 && mins < 10) {
-    statusLabel = `距离今日结束还剩 ${mins > 0 ? mins + ' 分 ' : ''}${secs} 秒`;
+    statusLabel = `${mins > 0 ? mins + 'm ' : ''}${secs}s remaining`;
   } else if (hrs === 0) {
-    statusLabel = `今日还剩 ${mins} 分钟 · 已走过 ${progressPct.toFixed(1)}%`;
+    statusLabel = `${mins}m remaining · ${progressPct.toFixed(1)}%`;
   } else {
-    statusLabel = `距离今日结束还剩 ${hrs} 小时 ${mins} 分钟 · 已走过 ${progressPct.toFixed(1)}%`;
+    statusLabel = `${hrs}h ${mins}m remaining · ${progressPct.toFixed(1)}%`;
   }
 
   return {
@@ -309,9 +338,9 @@ export function clampOrbit(yaw, pitch) {
 }
 
 /**
- * Evaluates the playful Christmas tree idle nudge animation after 10s of
- * inactivity / not clicking the tree: sudden snappy scale-up ("突然变大一点"),
- * quick elastic shrink dip ("然后缩小一下"), and smooth damped settle back to 1.0.
+ * Evaluates the subtle Christmas tree idle nudge animation after 30s of
+ * inactivity / not clicking the tree (repeating every 15s): gentle pop bigger,
+ * subtle shrink dip, and smooth damped settle back to 1.0.
  * Writes into optional pre-allocated `out` object for zero per-frame GC.
  */
 export function evaluateTreeIdlePulse(idleSec, out) {
@@ -348,30 +377,30 @@ export function evaluateTreeIdlePulse(idleSec, out) {
   res.active = true;
 
   if (u <= 0.28) {
-    // Phase 1: sudden pop bigger (1.0 -> 1.13 XZ / 1.16 Y)
+    // Phase 1: subtle pop bigger (1.0 -> 1.055 XZ / 1.07 Y)
     const t = u / 0.28;
     const p = 1.0 - (1.0 - t) * (1.0 - t) * (1.0 - t);
-    res.scaleXZ = 1.0 + 0.13 * p;
-    res.scaleY = 1.0 + 0.16 * p;
-    res.starBoost = 0.95 * p;
-    res.swayOffset = 0.045 * p;
+    res.scaleXZ = 1.0 + 0.055 * p;
+    res.scaleY = 1.0 + 0.07 * p;
+    res.starBoost = 0.45 * p;
+    res.swayOffset = 0.022 * p;
   } else if (u <= 0.60) {
-    // Phase 2: quick shrink dip below rest (1.13/1.16 -> 0.91/0.89)
+    // Phase 2: gentle shrink dip below rest (1.055/1.07 -> 0.96/0.95)
     const t = (u - 0.28) / 0.32;
     const s = t * t * (3.0 - 2.0 * t);
-    res.scaleXZ = 1.13 + (0.91 - 1.13) * s;
-    res.scaleY = 1.16 + (0.89 - 1.16) * s;
-    res.starBoost = 0.95 * (1.0 - s * 0.72);
-    res.swayOffset = 0.045 + (-0.032 - 0.045) * s;
+    res.scaleXZ = 1.055 + (0.96 - 1.055) * s;
+    res.scaleY = 1.07 + (0.95 - 1.07) * s;
+    res.starBoost = 0.45 * (1.0 - s * 0.72);
+    res.swayOffset = 0.022 + (-0.015 - 0.022) * s;
   } else {
-    // Phase 3: damped elastic settle back to 1.0 (0.91/0.89 -> 1.00)
+    // Phase 3: smooth elastic settle back to 1.0
     const t = (u - 0.60) / 0.40;
     const s = 1.0 - (1.0 - t) * (1.0 - t);
-    const microRebound = Math.sin(t * Math.PI) * 0.022;
-    res.scaleXZ = 0.91 + (1.0 - 0.91) * s + microRebound;
-    res.scaleY = 0.89 + (1.0 - 0.89) * s + microRebound * 1.15;
-    res.starBoost = 0.266 * (1.0 - t);
-    res.swayOffset = -0.032 * (1.0 - s);
+    const microRebound = Math.sin(t * Math.PI) * 0.01;
+    res.scaleXZ = 0.96 + (1.0 - 0.96) * s + microRebound;
+    res.scaleY = 0.95 + (1.0 - 0.95) * s + microRebound * 1.1;
+    res.starBoost = 0.126 * (1.0 - t);
+    res.swayOffset = -0.015 * (1.0 - s);
   }
 
   return res;

@@ -14,8 +14,8 @@ import { createStage3D } from './stage_3d.js';
 import { createAudioEngine } from './audio.js';
 import { createApplePhysics } from './apples_physics.js';
 
-const INITIAL_HINT = '点/长按圣诞苹果树掉苹果或礼盒 · 划切大大苹果触发子弹时间';
-const DEFAULT_SCAM_MESSAGE = "That's a scam. 加油继续干吧！";
+const INITIAL_HINT = 'Tap or hold the tree · Slice giant apples for bullet time';
+const DEFAULT_SCAM_MESSAGE = "That's a scam. Keep grinding!";
 
 function clamp(v, lo, hi) {
   return v < lo ? lo : v > hi ? hi : v;
@@ -43,10 +43,7 @@ async function boot() {
   const loadingLabelEl = document.getElementById('loadingLabel');
 
   const dateMetaEl = document.getElementById('dateMeta');
-  const barHeaderRowEl = document.getElementById('barHeaderRow');
   const barScaleRowEl = document.getElementById('barScaleRow');
-  const progressPercentEl = document.getElementById('progressPercent');
-  const liveClockInlineEl = document.getElementById('liveClockInline');
   const srTimerReadoutEl = document.getElementById('srTimerReadout');
 
   const resetCameraBtn = document.getElementById('resetCameraBtn');
@@ -134,11 +131,12 @@ async function boot() {
   let lastShownCombo = 0;
   let comboHideTimer = null;
   let lastDateLabel = '';
-  let lastClockLabel = '';
-  let lastPercentText = '';
   let lastSrReadout = '';
   let lastCountdown = computeCountdown(Date.now(), bonusTimeMs);
   let lastCountdownSyncMs = Date.now();
+
+  let bonusAnchorX = viewW * 0.56;
+  let bonusAnchorY = Math.max(96, viewH * 0.24);
 
   function updateFooterUI({ totalDropped = 0, wholeCount = 0, halfCount = 0, giftCount = 0 } = {}) {
     const hasActiveOnStage = wholeCount > 0 || halfCount > 0 || giftCount > 0;
@@ -152,20 +150,21 @@ async function boot() {
       return;
     }
 
-    // Cumulative-only counter (never show active count on the bar)
+    // Cumulative-only counter (English)
     if (appleCounterTextEl) {
-      appleCounterTextEl.textContent = `累计掉落 ${totalDropped} 颗苹果`;
+      appleCounterTextEl.textContent = `Total dropped: ${totalDropped}`;
     }
     if (harvestBtnEl) {
       harvestBtnEl.hidden = !hasActiveOnStage;
     }
   }
 
-  function showBonusToast(deltaMs, screenX, screenY) {
+  function showBonusToast(deltaMs) {
     if (!bonusToastLayerEl) return;
     const addMin = Math.max(1, Math.round(Math.abs(deltaMs || 60000) / 60000));
-    const clampedX = clamp(Number.isFinite(screenX) ? screenX : viewW * 0.5, 68, Math.max(68, viewW - 68));
-    const clampedY = clamp(Number.isFinite(screenY) ? screenY : viewH * 0.54, 108, Math.max(108, viewH - 96));
+    // Anchor cleanly ABOVE the 3D countdown digits (right-of-center above min/sec)
+    const clampedX = clamp(bonusAnchorX, 74, Math.max(74, viewW - 74));
+    const clampedY = clamp(bonusAnchorY, 84, Math.max(84, viewH * 0.48));
 
     const pill = document.createElement('div');
     pill.className = 'bonus-pop-pill';
@@ -360,17 +359,6 @@ async function boot() {
       dateMetaEl.textContent = state.dateLabel;
     }
 
-    const pctText = `${state.progressPct.toFixed(1)}%`;
-    if (progressPercentEl && pctText !== lastPercentText) {
-      lastPercentText = pctText;
-      progressPercentEl.textContent = pctText;
-    }
-
-    if (liveClockInlineEl && state.clockLabel !== lastClockLabel) {
-      lastClockLabel = state.clockLabel;
-      liveClockInlineEl.textContent = state.clockLabel;
-    }
-
     const srText = `${state.hStr}:${state.mStr}:${state.sStr}`;
     if (srTimerReadoutEl && srText !== lastSrReadout) {
       lastSrReadout = srText;
@@ -462,13 +450,12 @@ async function boot() {
   const _projBarRight = new THREE.Vector3();
   const _projBarTop = new THREE.Vector3();
   const _projBarBot = new THREE.Vector3();
+  const _projClockTop = new THREE.Vector3();
   const _projClockBot = new THREE.Vector3();
-  const _projAppleTop = new THREE.Vector3();
 
   let labelsInitialized = false;
   let lastProjL = -1;
   let lastProjW = -1;
-  let lastProjHeadY = -1;
   let lastProjScaleY = -1;
   let lastProjScamY = -1;
 
@@ -477,20 +464,22 @@ async function boot() {
     cam.updateMatrixWorld();
 
     const currentClockY = typeof stage3D.getClockY === 'function' ? stage3D.getClockY() : BAR_CONFIG.clockY;
+    const clockCenterX = stage3D.clockGroup ? stage3D.clockGroup.position.x : barCenterX;
 
     _projBarLeft.set(BAR_CONFIG.barLeftX, BAR_CONFIG.centerY, 0).project(cam);
     _projBarRight.set(BAR_CONFIG.barRightX, BAR_CONFIG.centerY, 0).project(cam);
     _projBarTop.set(barCenterX, BAR_CONFIG.surfaceY, 0).project(cam);
     _projBarBot.set(barCenterX, BAR_CONFIG.centerY - BAR_CONFIG.radius, 0).project(cam);
-    _projClockBot.set(barCenterX, currentClockY - 0.64, 0).project(cam);
-    _projAppleTop.set(barCenterX, BAR_CONFIG.surfaceY + 0.48, 0).project(cam);
+    _projClockTop.set(clockCenterX + 0.95, currentClockY + 0.68, 0).project(cam);
+    _projClockBot.set(clockCenterX, currentClockY - 0.64, 0).project(cam);
 
     const rawLeftX = (_projBarLeft.x * 0.5 + 0.5) * viewW;
     const rawRightX = (_projBarRight.x * 0.5 + 0.5) * viewW;
     const barTopPx = (-_projBarTop.y * 0.5 + 0.5) * viewH;
     const barBotPx = (-_projBarBot.y * 0.5 + 0.5) * viewH;
+    const clockTopX = (_projClockTop.x * 0.5 + 0.5) * viewW;
+    const clockTopPx = (-_projClockTop.y * 0.5 + 0.5) * viewH;
     const clockBotPx = (-_projClockBot.y * 0.5 + 0.5) * viewH;
-    const appleTopPx = (-_projAppleTop.y * 0.5 + 0.5) * viewH;
 
     const isCompact = viewW <= 640;
     const minMargin = isCompact ? 14 : 20;
@@ -500,34 +489,31 @@ async function boot() {
     const barRight = clamp(rawRightX, barLeft + minBarW, viewW - minMargin);
     const barWidth = Math.max(minBarW, barRight - barLeft);
 
-    // Position "今日进程 / %" cleanly above resting apples/gifts and strictly below the 3D clock
-    const minHeadY = clockBotPx + (isCompact ? 18 : 22);
-    const maxHeadY = Math.max(minHeadY, barTopPx - (isCompact ? 24 : 26));
-    const preferredHeadY = appleTopPx - (isCompact ? 24 : 28);
-    const headY = clamp(preferredHeadY, minHeadY, maxHeadY);
+    // Anchor +1:00 bonus toast cleanly ABOVE the 3D countdown digits (above minutes/seconds)
+    bonusAnchorX = clamp(clockTopX, viewW * 0.32, viewW - 72);
+    bonusAnchorY = clamp(clockTopPx - (isCompact ? 26 : 30), isCompact ? 96 : 84, Math.max(96, barTopPx - 110));
 
-    // Position "00:00 / 当前 HH:MM:SS / 23:59" cleanly beneath the 3D glass capsule
+    // Position "00:00 / 13:00" cleanly beneath the 3D glass capsule
     const scaleY = clamp(
       barBotPx + (isCompact ? 12 : 14),
-      headY + 34,
-      Math.max(headY + 34, viewH - (isCompact ? 60 : 68))
+      clockBotPx + 40,
+      Math.max(clockBotPx + 40, viewH - (isCompact ? 60 : 68))
     );
 
-    // Position the crimson-gold scam banner cleanly in the open clear zone right below the 3D clock
+    // Position the crimson-gold scam banner cleanly in the open zone below the 3D clock
     const scamBannerH = isCompact ? 34 : 38;
-    const corridorGap = headY - clockBotPx;
+    const corridorGap = barTopPx - clockBotPx;
     let scamY;
-    if (corridorGap >= scamBannerH + 18) {
-      const belowClock = clockBotPx + Math.min(20, (corridorGap - scamBannerH) * 0.38);
-      scamY = clamp(belowClock, isCompact ? 82 : 68, headY - scamBannerH - 10);
+    if (corridorGap >= scamBannerH + 28) {
+      const belowClock = clockBotPx + Math.min(22, (corridorGap - scamBannerH) * 0.34);
+      scamY = clamp(belowClock, isCompact ? 84 : 70, barTopPx - scamBannerH - 22);
     } else {
-      scamY = isCompact ? 84 : 70;
+      scamY = clamp(clockTopPx - 42, isCompact ? 84 : 70, viewH * 0.42);
     }
 
     // Round to 0.5px to avoid pointless style writes at steady state
     const rL = Math.round(barLeft * 2) * 0.5;
     const rW = Math.round(barWidth * 2) * 0.5;
-    const rHeadY = Math.round(headY * 2) * 0.5;
     const rScaleY = Math.round(scaleY * 2) * 0.5;
     const rScamY = Math.round(scamY * 2) * 0.5;
 
@@ -535,20 +521,14 @@ async function boot() {
       force ||
       rL !== lastProjL ||
       rW !== lastProjW ||
-      rHeadY !== lastProjHeadY ||
       rScaleY !== lastProjScaleY ||
       rScamY !== lastProjScamY
     ) {
       lastProjL = rL;
       lastProjW = rW;
-      lastProjHeadY = rHeadY;
       lastProjScaleY = rScaleY;
       lastProjScamY = rScamY;
 
-      if (barHeaderRowEl) {
-        barHeaderRowEl.style.width = `${rW}px`;
-        barHeaderRowEl.style.transform = `translate3d(${rL}px, ${rHeadY}px, 0)`;
-      }
       if (barScaleRowEl) {
         barScaleRowEl.style.width = `${rW}px`;
         barScaleRowEl.style.transform = `translate3d(${rL}px, ${rScaleY}px, 0)`;
@@ -560,7 +540,6 @@ async function boot() {
 
     if (!labelsInitialized) {
       labelsInitialized = true;
-      if (barHeaderRowEl) barHeaderRowEl.classList.add('is-ready');
       if (barScaleRowEl) barScaleRowEl.classList.add('is-ready');
     }
   }
@@ -653,7 +632,7 @@ async function boot() {
       physics.resetCamera();
       return getCombinedState();
     },
-    triggerTreeIdlePulse(idleSec = 10.16) {
+    triggerTreeIdlePulse(idleSec = 30.16) {
       if (typeof stage3D.setTreeIdleSeconds === 'function') {
         stage3D.setTreeIdleSeconds(idleSec);
       }
@@ -701,6 +680,6 @@ boot().catch((err) => {
   console.error('[Countdown3D] Boot failed:', err);
   const label = document.getElementById('loadingLabel');
   if (label) {
-    label.textContent = 'WebGL2 初始化失败，请使用现代浏览器刷新重试';
+    label.textContent = 'WebGL2 failed to initialize. Please refresh in a modern browser.';
   }
 });

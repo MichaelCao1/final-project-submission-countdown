@@ -36,8 +36,8 @@ test('exported constants and BAR_CONFIG invariants', () => {
   assert.equal(MAX_APPLES, 24);
   assert.equal(MAX_HALVES, 10);
   assert.equal(MAX_GIFTS, 6);
-  assert.equal(GIANT_APPLE_CHANCE, 0.08);
-  assert.equal(GIFT_DROP_CHANCE, 0.16);
+  assert.equal(GIANT_APPLE_CHANCE, 0.03);
+  assert.equal(GIFT_DROP_CHANCE, 0.015);
   assert.equal(GIFT_POP_CHANCE, 0.72);
   assert.equal(GIFT_BONUS_MS, 60000);
   assert.equal(GIFT_SCAM_DELAY_MS, 10000);
@@ -56,28 +56,28 @@ test('exported constants and BAR_CONFIG invariants', () => {
   }
 });
 
-test('computeCountdown: normal daytime', () => {
-  const now = localMs(2026, 12, 7, 14, 30, 0, 0);
+test('computeCountdown: normal daytime on Dec 8 targeting 13:00', () => {
+  const now = localMs(2026, 12, 8, 6, 30, 0, 0);
   const state = computeCountdown(now);
 
-  assert.equal(state.hrs, 9);
-  assert.equal(state.mins, 29);
+  assert.equal(state.hrs, 6);
+  assert.equal(state.mins, 30);
   assert.equal(state.secs, 0);
-  assert.equal(state.hStr, '09');
-  assert.equal(state.mStr, '29');
+  assert.equal(state.hStr, '06');
+  assert.equal(state.mStr, '30');
   assert.equal(state.sStr, '00');
   assert.equal(state.bonusTimeMs, 0);
   assert.equal(state.isFinalHour, false);
   assert.equal(state.isReached, false);
-  assert.ok(state.progressRatio > 0.6 && state.progressRatio < 0.62);
-  assert.ok(state.progressPct > 60 && state.progressPct < 62);
-  assert.equal(state.dateLabel, '2026年12月7日 星期一');
-  assert.equal(state.clockLabel, '当前 14:30:00');
-  assert.match(state.statusLabel, /距离今日结束还剩 9 小时 29 分钟/);
+  assert.ok(Math.abs(state.progressRatio - 0.5) < 1e-9);
+  assert.ok(Math.abs(state.progressPct - 50) < 1e-6);
+  assert.equal(state.dateLabel, 'Dec 8, 2026 · Tue');
+  assert.equal(state.clockLabel, '06:30:00');
+  assert.match(state.statusLabel, /6h 30m remaining/);
 });
 
 test('computeCountdown: bonusTimeMs (+60_000 ms) adds +1 min, lowers progressRatio, and reverts cleanly at 0', () => {
-  const now = localMs(2026, 12, 7, 14, 30, 0, 0);
+  const now = localMs(2026, 12, 8, 6, 30, 0, 0);
   const base = computeCountdown(now, 0);
   const boosted = computeCountdown(now, GIFT_BONUS_MS);
   const reverted = computeCountdown(now, 0);
@@ -85,24 +85,24 @@ test('computeCountdown: bonusTimeMs (+60_000 ms) adds +1 min, lowers progressRat
   // Exact +60_000 ms (+1 minute)
   assert.equal(boosted.bonusTimeMs, 60000);
   assert.equal(boosted.remainingMs - base.remainingMs, 60000);
-  assert.equal(boosted.hrs, 9);
-  assert.equal(boosted.mins, 30);
+  assert.equal(boosted.hrs, 6);
+  assert.equal(boosted.mins, 31);
   assert.equal(boosted.secs, 0);
-  assert.equal(boosted.hStr, '09');
-  assert.equal(boosted.mStr, '30');
+  assert.equal(boosted.hStr, '06');
+  assert.equal(boosted.mStr, '31');
   assert.equal(boosted.sStr, '00');
 
-  // Effective day span grew from 1439 min to 1440 min -> progressRatio & progressPct drop cleanly
+  // Effective window grew from 780 min to 781 min -> progressRatio & progressPct drop cleanly
   assert.ok(boosted.progressRatio < base.progressRatio, 'progressRatio must decrease when +1:00 bonus is active');
   assert.ok(boosted.progressPct < base.progressPct, 'progressPct must decrease when +1:00 bonus is active');
-  const expectedBoostedRatio = (14.5 * 60) / (23 * 60 + 60);
+  const expectedBoostedRatio = (6.5 * 60) / (13 * 60 + 1);
   assert.ok(Math.abs(boosted.progressRatio - expectedBoostedRatio) < 1e-9);
 
   // Reverting bonusTimeMs = 0 restores exact real countdown
   assert.deepEqual(reverted, base);
 
-  // Minute-to-hour rollover: 22:59:30 -> base remaining 00:59:30 (final hour); +60s -> 01:00:30 (leaves final hour)
-  const rolloverMs = localMs(2026, 12, 7, 22, 59, 30, 0);
+  // Minute-to-hour rollover: 12:00:30 -> base remaining 00:59:30 (final hour); +60s -> 01:00:30 (leaves final hour)
+  const rolloverMs = localMs(2026, 12, 8, 12, 0, 30, 0);
   const rollBase = computeCountdown(rolloverMs, 0);
   const rollBoost = computeCountdown(rolloverMs, GIFT_BONUS_MS);
   assert.equal(rollBase.hStr, '00');
@@ -115,8 +115,8 @@ test('computeCountdown: bonusTimeMs (+60_000 ms) adds +1 min, lowers progressRat
   assert.equal(rollBoost.isFinalHour, false);
   assert.ok(rollBoost.progressRatio < rollBase.progressRatio);
 
-  // Bonus at 23:59:00 temporarily adds +01:00 and drops progressRatio below 1, then snaps back to reached at 0
-  const atDeadline = localMs(2026, 12, 7, 23, 59, 0, 0);
+  // Bonus at 13:00:00 temporarily adds +01:00 and drops progressRatio below 1, then snaps back to reached at 0
+  const atDeadline = localMs(2026, 12, 8, 13, 0, 0, 0);
   const deadBoost = computeCountdown(atDeadline, GIFT_BONUS_MS);
   assert.equal(deadBoost.isReached, false);
   assert.equal(deadBoost.remainingMs, 60000);
@@ -132,7 +132,7 @@ test('computeCountdown: bonusTimeMs (+60_000 ms) adds +1 min, lowers progressRat
   // Stacking multiple bonuses (+120_000 ms) and sanitizing negative/NaN bonus inputs
   const doubleBoost = computeCountdown(now, GIFT_BONUS_MS * 2);
   assert.equal(doubleBoost.remainingMs - base.remainingMs, 120000);
-  assert.equal(doubleBoost.mStr, '31');
+  assert.equal(doubleBoost.mStr, '32');
   assert.ok(doubleBoost.progressRatio < boosted.progressRatio);
 
   assert.deepEqual(computeCountdown(now, -60000), base);
@@ -140,24 +140,24 @@ test('computeCountdown: bonusTimeMs (+60_000 ms) adds +1 min, lowers progressRat
   assert.deepEqual(computeCountdown(now, Number.POSITIVE_INFINITY), base);
 });
 
-test('computeCountdown: final hour (23:15:00)', () => {
-  const now = localMs(2026, 12, 7, 23, 15, 0, 0);
+test('computeCountdown: final hour (Dec 8 12:15:00)', () => {
+  const now = localMs(2026, 12, 8, 12, 15, 0, 0);
   const state = computeCountdown(now);
 
   assert.equal(state.hrs, 0);
-  assert.equal(state.mins, 44);
+  assert.equal(state.mins, 45);
   assert.equal(state.secs, 0);
   assert.equal(state.hStr, '00');
-  assert.equal(state.mStr, '44');
+  assert.equal(state.mStr, '45');
   assert.equal(state.sStr, '00');
   assert.equal(state.isFinalHour, true);
   assert.equal(state.isReached, false);
-  assert.ok(state.progressRatio >= 0.96 && state.progressRatio < 1.0);
-  assert.match(state.statusLabel, /今日还剩 44 分钟/);
+  assert.ok(state.progressRatio >= 0.94 && state.progressRatio < 1.0);
+  assert.match(state.statusLabel, /45m remaining/);
 });
 
-test('computeCountdown: exact 23:59:00 reached and post-target clamping', () => {
-  const exact = computeCountdown(localMs(2026, 12, 7, 23, 59, 0, 0));
+test('computeCountdown: exact Dec 8 13:00:00 reached and post-target clamping', () => {
+  const exact = computeCountdown(localMs(2026, 12, 8, 13, 0, 0, 0));
   assert.equal(exact.isReached, true);
   assert.equal(exact.isFinalHour, false);
   assert.equal(exact.remainingMs, 0);
@@ -169,28 +169,28 @@ test('computeCountdown: exact 23:59:00 reached and post-target clamping', () => 
   assert.equal(exact.sStr, '00');
   assert.equal(exact.progressRatio, 1);
   assert.equal(exact.progressPct, 100);
-  assert.match(exact.statusLabel, /23:59/);
+  assert.match(exact.statusLabel, /Final Screening/);
 
-  const after = computeCountdown(localMs(2026, 12, 7, 23, 59, 45, 500));
+  const after = computeCountdown(localMs(2026, 12, 8, 14, 30, 0, 0));
   assert.equal(after.isReached, true);
   assert.equal(after.remainingMs, 0);
   assert.equal(after.progressRatio, 1);
   assert.equal(after.progressPct, 100);
 });
 
-test('computeCountdown: progress bounds [0, 1] across entire day & Date/invalid inputs', () => {
-  const startOfDay = computeCountdown(localMs(2026, 12, 7, 0, 0, 0, 0));
+test('computeCountdown: progress bounds [0, 1] across Dec 8 & Date/invalid inputs', () => {
+  const startOfDay = computeCountdown(localMs(2026, 12, 8, 0, 0, 0, 0));
   assert.equal(startOfDay.progressRatio, 0);
   assert.equal(startOfDay.progressPct, 0);
-  assert.equal(startOfDay.hrs, 23);
-  assert.equal(startOfDay.mins, 59);
+  assert.equal(startOfDay.hrs, 13);
+  assert.equal(startOfDay.mins, 0);
   assert.equal(startOfDay.secs, 0);
   assert.equal(startOfDay.isReached, false);
   assert.equal(startOfDay.isFinalHour, false);
 
-  for (let hour = 0; hour < 24; hour++) {
-    for (const min of [0, 15, 30, 58, 59]) {
-      const s = computeCountdown(localMs(2026, 12, 7, hour, min, 30, 0));
+  for (let hour = 0; hour <= 15; hour++) {
+    for (const min of [0, 15, 30, 58]) {
+      const s = computeCountdown(localMs(2026, 12, 8, hour, min, 30, 0));
       assert.ok(Number.isFinite(s.progressRatio), 'progressRatio finite');
       assert.ok(s.progressRatio >= 0 && s.progressRatio <= 1, 'progressRatio in [0, 1]');
       assert.ok(s.progressPct >= 0 && s.progressPct <= 100, 'progressPct in [0, 100]');
@@ -198,14 +198,14 @@ test('computeCountdown: progress bounds [0, 1] across entire day & Date/invalid 
     }
   }
 
-  const fromDate = computeCountdown(new Date(2026, 11, 7, 12, 0, 0, 0));
-  assert.equal(fromDate.clockLabel, '当前 12:00:00');
+  const fromDate = computeCountdown(new Date(2026, 11, 8, 12, 0, 0, 0));
+  assert.equal(fromDate.clockLabel, '12:00:00');
   const fromNaN = computeCountdown(Number.NaN);
   assert.ok(Number.isFinite(fromNaN.progressRatio));
   assert.ok(fromNaN.progressRatio >= 0 && fromNaN.progressRatio <= 1);
 });
 
-test('rollTreeDrop: ALWAYS isSplit === false, ~8% Giant, ~16% Gift Box, weighted normal apples, forceGiant & forceGift', () => {
+test('rollTreeDrop: ALWAYS isSplit === false, 3% Giant, 1.5% Gift Box, weighted normal apples, forceGiant & forceGift', () => {
   let giantCount = 0;
   let giftCount = 0;
   const counts = { ruby: 0, silver: 0, jade: 0, giant: 0, gift: 0 };
@@ -416,12 +416,13 @@ test('computeLaunchVelocity, clampZoom, clampOrbit invariants (zero NaN)', () =>
   assert.ok(Number.isFinite(nanOrbit.pitch) && nanOrbit.pitch === 0);
 });
 
-test('evaluateTreeIdlePulse: inactive before 10s, pops bigger then shrinks back, repeats periodically', () => {
-  assert.equal(TREE_IDLE_DELAY_SEC, 10.0);
+test('evaluateTreeIdlePulse: inactive before 30s, subtle pop then shrink every 15s', () => {
+  assert.equal(TREE_IDLE_DELAY_SEC, 30.0);
+  assert.equal(TREE_IDLE_REPEAT_SEC, 15.0);
   assert.ok(TREE_IDLE_REPEAT_SEC > TREE_IDLE_PULSE_DUR_SEC);
 
-  // Silent before 10 seconds and for invalid/negative values
-  for (const t of [-5, 0, 5.0, 9.99, Number.NaN]) {
+  // Silent before 30 seconds and for invalid/negative values
+  for (const t of [-5, 0, 10.0, 29.99, Number.NaN]) {
     const s = evaluateTreeIdlePulse(t);
     assert.equal(s.active, false);
     assert.equal(s.scaleXZ, 1.0);
@@ -429,26 +430,28 @@ test('evaluateTreeIdlePulse: inactive before 10s, pops bigger then shrinks back,
     assert.equal(s.starBoost, 0.0);
   }
 
-  // Phase 1 (~10.17s): suddenly pops noticeably larger than 1.0
+  // Phase 1 (~30.16s): subtle pop larger than 1.0 (smaller refined amplitude)
   const pop = evaluateTreeIdlePulse(TREE_IDLE_DELAY_SEC + TREE_IDLE_PULSE_DUR_SEC * 0.27);
   assert.equal(pop.active, true);
-  assert.ok(pop.scaleXZ > 1.11, `expected scaleXZ > 1.11, got ${pop.scaleXZ}`);
-  assert.ok(pop.scaleY > 1.14, `expected scaleY > 1.14, got ${pop.scaleY}`);
-  assert.ok(pop.starBoost > 0.8);
+  assert.ok(pop.scaleXZ > 1.04 && pop.scaleXZ < 1.07, `expected scaleXZ in (1.04, 1.07), got ${pop.scaleXZ}`);
+  assert.ok(pop.scaleY > 1.055 && pop.scaleY < 1.085, `expected scaleY in (1.055, 1.085), got ${pop.scaleY}`);
+  assert.ok(pop.starBoost > 0.35);
 
-  // Phase 2 (~10.38s): shrinks cleanly below 1.0
+  // Phase 2 (~30.35s): subtle shrink dip below 1.0
   const shrink = evaluateTreeIdlePulse(TREE_IDLE_DELAY_SEC + TREE_IDLE_PULSE_DUR_SEC * 0.59);
   assert.equal(shrink.active, true);
-  assert.ok(shrink.scaleXZ < 0.94, `expected scaleXZ < 0.94, got ${shrink.scaleXZ}`);
-  assert.ok(shrink.scaleY < 0.92, `expected scaleY < 0.92, got ${shrink.scaleY}`);
+  assert.ok(shrink.scaleXZ > 0.945 && shrink.scaleXZ < 0.975, `expected scaleXZ in (0.945, 0.975), got ${shrink.scaleXZ}`);
+  assert.ok(shrink.scaleY > 0.935 && shrink.scaleY < 0.965, `expected scaleY in (0.935, 0.965), got ${shrink.scaleY}`);
 
-  // Quiet rest interval after pulse ends
-  const rest = evaluateTreeIdlePulse(TREE_IDLE_DELAY_SEC + TREE_IDLE_PULSE_DUR_SEC + 0.1);
-  assert.equal(rest.active, false);
-  assert.equal(rest.scaleXZ, 1.0);
-  assert.equal(rest.scaleY, 1.0);
+  // Quiet rest interval after pulse ends (stay quiet at +5s, +10s, +14s)
+  for (const offset of [TREE_IDLE_PULSE_DUR_SEC + 0.1, 5.0, 10.0, 14.5]) {
+    const rest = evaluateTreeIdlePulse(TREE_IDLE_DELAY_SEC + offset);
+    assert.equal(rest.active, false);
+    assert.equal(rest.scaleXZ, 1.0);
+    assert.equal(rest.scaleY, 1.0);
+  }
 
-  // Repeats cleanly on next cycle and supports zero-allocation reuse of `out`
+  // Repeats cleanly 15s later (at 45s) and supports zero-allocation reuse of `out`
   const reusable = { active: false, scaleXZ: 1, scaleY: 1, starBoost: 0, swayOffset: 0 };
   const repeatPop = evaluateTreeIdlePulse(
     TREE_IDLE_DELAY_SEC + TREE_IDLE_REPEAT_SEC + TREE_IDLE_PULSE_DUR_SEC * 0.27,
@@ -456,5 +459,5 @@ test('evaluateTreeIdlePulse: inactive before 10s, pops bigger then shrinks back,
   );
   assert.equal(repeatPop, reusable);
   assert.equal(repeatPop.active, true);
-  assert.ok(repeatPop.scaleY > 1.14);
+  assert.ok(repeatPop.scaleY > 1.055);
 });

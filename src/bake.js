@@ -2025,12 +2025,12 @@ export async function bakeStudioAssets(renderer, onProgress) {
     }
   };
 
-  report(0.06, '初始化 Cupertino 光学工作室环境...');
+  report(0.06, 'Initializing Cupertino optical studio…');
   await yieldFrame();
 
   // Stage 1: Studio HDR PMREM Environment Map (Obsidian Dark Pro Studio Only)
   const { envDarkRT, envDark } = bakeStudioEnvironments(renderer);
-  report(0.28, '烘焙液态玻璃 HDR 柔光棚反射...');
+  report(0.28, 'Baking Liquid Glass HDR softboxes…');
   await yieldFrame();
 
   // Stage 2: Procedural PBR, Nocturnal Meadow & Sprite Textures
@@ -2039,18 +2039,18 @@ export async function bakeStudioAssets(renderer, onProgress) {
   const fleshTex = bakeFleshTexture(512);
   const particleTex = bakeParticleTexture(128);
   const grassGroundTex = bakeGrassGroundTexture(512);
-  report(0.58, '生成拉丝钛金属、霜绿草地与果肉材质...');
+  report(0.58, 'Generating titanium, meadow & glass textures…');
   await yieldFrame();
 
   // Stage 3: Smooth Rounded Beveled 3D SF-Pro Digit Geometries
   const digitGeometries = bakeDigitGeometries();
-  report(0.80, '雕刻 3D 液态玻璃倒计时数字...');
+  report(0.80, 'Sculpting 3D Liquid Glass digits…');
   await yieldFrame();
 
   // Stage 4: Smooth Sculpted 3D Apple, Gift Box, Christmas Star & Grass Tuft Geometries
   const appleGeos = bakeAppleGeometries();
   const holidayGeos = bakeHolidayGeometries();
-  report(1.0, '舞台准备就绪');
+  report(1.0, 'Stage ready');
   await yieldFrame();
 
   return {

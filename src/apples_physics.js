@@ -77,8 +77,19 @@ const Z_LIMIT = 0.14;
 const STAGE_MIN_X = -5.1;
 const STAGE_MAX_X = 4.9;
 
-const SCAM_MESSAGE = "That's a scam. 加油继续干吧！";
+const SCAM_MESSAGE = "That's a scam. Keep grinding!";
 const GOLDEN_ANGLE = Math.PI * (3 - Math.sqrt(5));
+
+// 3D Christmas Apple Tree collision volume (sculpted plinth, trunk, 3 pine tiers & star)
+const TREE_COLLIDERS = Object.freeze([
+  Object.freeze({ x: BAR_CONFIG.treeX, y: BAR_CONFIG.treeBaseY + 0.08, z: 0, r: 0.48 }),
+  Object.freeze({ x: BAR_CONFIG.treeX, y: BAR_CONFIG.treeBaseY + 0.34, z: 0, r: 0.22 }),
+  Object.freeze({ x: BAR_CONFIG.treeX, y: BAR_CONFIG.treeBaseY + 0.68, z: 0, r: 0.72 }),
+  Object.freeze({ x: BAR_CONFIG.treeX, y: BAR_CONFIG.treeBaseY + 1.12, z: 0, r: 0.54 }),
+  Object.freeze({ x: BAR_CONFIG.treeX, y: BAR_CONFIG.treeBaseY + 1.50, z: 0, r: 0.36 }),
+  Object.freeze({ x: BAR_CONFIG.treeX, y: BAR_CONFIG.treeBaseY + 1.98, z: 0, r: 0.22 }),
+]);
+const TREE_COLLIDE_GRACE_SEC = 0.36;
 
 const VARIANT_CAUSTIC_HEX = Object.freeze({
   ruby: 0xff375f,
@@ -700,6 +711,8 @@ export function createApplePhysics({
       timeSinceLanded: 0,
       useHeroArcGravity: false,
       lastBounceSfxMs: 0,
+      treeCollideGrace: 0,
+      lastTreeHitMs: 0,
       sparkAccum: 0,
       haloIndex: -1,
       root,
@@ -783,6 +796,8 @@ export function createApplePhysics({
       timeSinceLanded: 0,
       useHeroArcGravity: false,
       lastBounceSfxMs: 0,
+      treeCollideGrace: 0,
+      lastTreeHitMs: 0,
       sparkAccum: 0,
       haloIndex: -1,
       root,
@@ -889,6 +904,8 @@ export function createApplePhysics({
       timeSinceLanded: 0,
       useHeroArcGravity: false,
       lastBounceSfxMs: 0,
+      treeCollideGrace: 0,
+      lastTreeHitMs: 0,
       sparkAccum: 0,
       haloIndex: -1,
       root,
@@ -2044,6 +2061,8 @@ export function createApplePhysics({
     slot.timeSinceLanded = 0;
     slot.useHeroArcGravity = false;
     slot.lastBounceSfxMs = 0;
+    slot.treeCollideGrace = TREE_COLLIDE_GRACE_SEC;
+    slot.lastTreeHitMs = 0;
     slot.sparkAccum = 0;
 
     slot.boxMesh.material = bodyMat;
@@ -2354,6 +2373,8 @@ export function createApplePhysics({
     slot.timeSinceLanded = 0;
     slot.useHeroArcGravity = isGiant;
     slot.lastBounceSfxMs = 0;
+    slot.treeCollideGrace = TREE_COLLIDE_GRACE_SEC;
+    slot.lastTreeHitMs = 0;
     slot.sparkAccum = 0;
 
     slot.skinMesh.material = appleMaterials[variant] || appleMaterials.ruby;
@@ -3406,7 +3427,9 @@ export function createApplePhysics({
 
         draggedBody.x = nextX;
         draggedBody.y = nextY;
+        draggedBody.treeCollideGrace = 0;
         draggedBody.omegaZ = clamp(-dragVelX * 0.6, -8, 8);
+        resolveTreeCollision(draggedBody, true, nowMs);
       }
       return;
     }
@@ -3551,9 +3574,114 @@ export function createApplePhysics({
   }
 
   /* --------------------------------------------------------------------------
+     3D CHRISTMAS TREE COLLISION VOLUME & BOUNCE RESPONSE (Zero Allocations)
+  -------------------------------------------------------------------------- */
+  function resolveTreeCollision(b, isDragged, nowMs) {
+    if (!b || !b.active || b.retiring) return false;
+    if (!isDragged && b.treeCollideGrace > 0) return false;
+    if (bulletTime.active && b === bulletTime.targetApple) return false;
+
+    const maxTreeReach = 0.78 + b.radius;
+    if (Math.abs(b.x - BAR_CONFIG.treeX) > maxTreeReach) return false;
+    if (b.y > BAR_CONFIG.treeBaseY + 2.30 + b.radius) return false;
+
+    let hitAny = false;
+    let strongestImpact = 0;
+    let hitDirX = 1;
+    let hitContactX = b.x;
+    let hitContactY = b.y;
+    let hitContactZ = b.z;
+
+    for (let k = 0; k < TREE_COLLIDERS.length; k++) {
+      const col = TREE_COLLIDERS[k];
+      const dx = b.x - col.x;
+      const dy = b.y - col.y;
+      const dz = (b.z - col.z) * 0.65;
+      const minDist = (b.radius + col.r) * 0.94;
+      const distSq = dx * dx + dy * dy + dz * dz;
+      if (distSq >= minDist * minDist) continue;
+
+      let nx;
+      let ny;
+      let nz;
+      let dist;
+      if (distSq < 1e-6) {
+        nx = -1;
+        ny = 0.15;
+        nz = 0;
+        dist = 0;
+      } else {
+        dist = Math.sqrt(distSq);
+        nx = dx / dist;
+        ny = dy / dist;
+        nz = dz / dist;
+      }
+
+      const overlap = minDist - dist;
+      b.x += nx * overlap;
+      b.y = Math.max(FLOOR_Y + contactHalfHeight(b), b.y + ny * overlap);
+      b.z = clamp(b.z + nz * overlap * 0.35, -Z_LIMIT, Z_LIMIT);
+
+      hitAny = true;
+      hitDirX = nx < 0 ? 1 : -1;
+      hitContactX = col.x + nx * col.r;
+      hitContactY = col.y + ny * col.r;
+      hitContactZ = b.z + 0.08;
+
+      if (isDragged) {
+        const dragSpeed = Math.hypot(dragVelX, dragVelY);
+        if (dragSpeed > strongestImpact) strongestImpact = dragSpeed * 0.65;
+      } else {
+        const vn = b.vx * nx + b.vy * ny + b.vz * nz;
+        if (vn < 0) {
+          const impact = -vn;
+          if (impact > strongestImpact) strongestImpact = impact;
+          const rest = b.isGiant ? 0.42 : b.kind === 'gift' ? 0.40 : 0.50;
+          b.vx -= (1 + rest) * vn * nx;
+          b.vy -= (1 + rest) * vn * ny;
+          b.vz -= (1 + rest) * vn * nz * 0.35;
+          b.omegaZ = clamp(b.omegaZ + (ny * b.vx - nx * b.vy) * 0.75, -12, 12);
+          b.squashVel -= clamp(impact * 0.36, 0.22, 1.8);
+          b.useHeroArcGravity = false;
+        }
+      }
+    }
+
+    if (hitAny && strongestImpact > 0.32 && nowMs - b.lastTreeHitMs > 135) {
+      b.lastTreeHitMs = nowMs;
+      const norm = clamp(strongestImpact / 5.5, 0.25, 1.35);
+      const massBoost = b.isGiant ? 1.55 : b.kind === 'gift' ? 1.15 : 0.85;
+      if (stage3D && typeof stage3D.nudgeTreeCollision === 'function') {
+        stage3D.nudgeTreeCollision(hitDirX, norm * massBoost);
+      }
+      spawnSparkBurst(
+        hitContactX,
+        hitContactY,
+        hitContactZ,
+        b.isGiant ? 8 : 4,
+        b.isGiant ? '#ffd60a' : '#74f09d',
+        0.7,
+        2.3,
+        0.048,
+        false
+      );
+      if (nowMs - b.lastBounceSfxMs > 120) {
+        b.lastBounceSfxMs = nowMs;
+        emitSfx('glassBounce', { intensity: clamp(norm * 0.65, 0.18, 0.85), isGiant: b.isGiant });
+      }
+    }
+
+    return hitAny;
+  }
+
+  /* --------------------------------------------------------------------------
      HOT-LOOP PHYSICS, COLLISIONS, GIFT/CONFETTI/FIREWORK FX & CAMERA (0 ALLOCS!)
   -------------------------------------------------------------------------- */
   function updateBodyPhysics(b, simDt, barBounceY, nowMs) {
+    if (b.treeCollideGrace > 0) {
+      b.treeCollideGrace = Math.max(0, b.treeCollideGrace - simDt);
+    }
+
     if (b === draggedBody) {
       b.squashVel += (-180.0 * b.squash - 16.0 * b.squashVel) * simDt;
       b.squash += b.squashVel * simDt;
@@ -3602,6 +3730,9 @@ export function createApplePhysics({
       b.x = maxStageX;
       b.vx = -Math.abs(b.vx) * 0.45;
     }
+
+    // Resolve physical 3D Christmas Tree collision so apples, giant apples & gifts bounce cleanly
+    resolveTreeCollision(b, false, nowMs);
 
     // Bar-top vs Studio Floor collision (tight sculpted contact height so apples & gifts sit flush)
     const barMinX = BAR_CONFIG.barLeftX + b.radius * 0.52;
@@ -3770,7 +3901,7 @@ export function createApplePhysics({
     b.squash = clamp(b.squash + b.squashVel * simDt, -0.34, 0.34);
   }
 
-  function resolvePairwiseCollisions(barBounceY) {
+  function resolvePairwiseCollisions(barBounceY, nowMs) {
     const count = _activeBodies.length;
     if (count < 2) return;
 
@@ -3823,6 +3954,10 @@ export function createApplePhysics({
           const bFloor = (bOver ? BAR_CONFIG.surfaceY + barBounceY : FLOOR_Y) + contactHalfHeight(b);
           if (a.y < aFloor) a.y = aFloor;
           if (b.y < bFloor) b.y = bFloor;
+
+          // Keep pairwise pushes from forcing items through the Christmas tree collider
+          if (a.treeCollideGrace <= 0) resolveTreeCollision(a, aDragged, nowMs);
+          if (b.treeCollideGrace <= 0) resolveTreeCollision(b, bDragged, nowMs);
 
           // Velocity impulse on first solver iteration
           if (iter === 0) {
@@ -4500,7 +4635,7 @@ export function createApplePhysics({
     }
 
     // 4. Full 3D Pairwise Collisions (apples, slices, and 3D gift boxes)
-    resolvePairwiseCollisions(barBounceY);
+    resolvePairwiseCollisions(barBounceY, nowMs);
 
     // 5. Sync 3D transforms, caustic light discs, gift lids & giant halos
     for (let i = 0; i < WHOLE_POOL_SIZE; i++) {

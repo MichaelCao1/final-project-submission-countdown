@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="zh-CN" data-theme="dark">
+<html lang="en" data-theme="dark">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>Final Project Submission 倒计时</title>
+  <title>Final Screening Countdown</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3CradialGradient id='a' cx='32%25' cy='26%25' r='72%25'%3E%3Cstop offset='0%25' stop-color='%23FFA6A0'/%3E%3Cstop offset='42%25' stop-color='%23FF375F'/%3E%3Cstop offset='88%25' stop-color='%23B8002E'/%3E%3C/radialGradient%3E%3C/defs%3E%3Cpath d='M33 14c4-7 12-8 14-2-5 3-10 4-14 2z' fill='%2338D96C'/%3E%3Cpath d='M32 20c-11-4-23 5-22 19 1 14 11 23 22 19 11 4 21-5 22-19 1-14-11-23-22-19z' fill='url(%23a)' stroke='%23FFFFFF' stroke-opacity='0.55' stroke-width='2'/%3E%3Cellipse cx='23' cy='32' rx='4.5' ry='8' transform='rotate(-22 23 32)' fill='%23FFFFFF' fill-opacity='0.78'/%3E%3C/svg%3E" />
   <script type="importmap">
   {
@@ -435,23 +435,23 @@
     @keyframes bonus-float-up {
       0% {
         opacity: 0;
-        transform: translate3d(var(--bx), var(--by), 0) translate(-50%, -40%) scale(0.66);
+        transform: translate3d(var(--bx), var(--by), 0) translate(-50%, -25%) scale(0.72);
       }
       14% {
         opacity: 1;
-        transform: translate3d(var(--bx), calc(var(--by) - 18px), 0) translate(-50%, -50%) scale(1.08);
+        transform: translate3d(var(--bx), calc(var(--by) - 8px), 0) translate(-50%, -50%) scale(1.08);
       }
       28% {
         opacity: 1;
-        transform: translate3d(var(--bx), calc(var(--by) - 28px), 0) translate(-50%, -50%) scale(1);
+        transform: translate3d(var(--bx), calc(var(--by) - 12px), 0) translate(-50%, -50%) scale(1);
       }
-      76% {
+      78% {
         opacity: 1;
-        transform: translate3d(var(--bx), calc(var(--by) - 52px), 0) translate(-50%, -50%) scale(1);
+        transform: translate3d(var(--bx), calc(var(--by) - 22px), 0) translate(-50%, -50%) scale(1);
       }
       100% {
         opacity: 0;
-        transform: translate3d(var(--bx), calc(var(--by) - 74px), 0) translate(-50%, -50%) scale(0.94);
+        transform: translate3d(var(--bx), calc(var(--by) - 32px), 0) translate(-50%, -50%) scale(0.95);
       }
     }
 
@@ -877,7 +877,7 @@
 </head>
 <body>
   <!-- Fullscreen WebGL2 3D Obsidian Dark Viewport -->
-  <canvas id="viewport3d" aria-label="3D 液态玻璃圣诞苹果树倒计时舞台，可点按或长按右侧圣诞苹果树掉落苹果或礼盒，划切大大苹果触发子弹时间"></canvas>
+  <canvas id="viewport3d" aria-label="3D Liquid Glass Christmas Apple Tree Countdown Stage. Tap or hold the Christmas tree to drop apples or gifts, and slice giant apples for bullet time."></canvas>
 
   <!-- Startup Pre-Bake Loading Overlay -->
   <div id="loading-screen" role="status" aria-live="polite">
@@ -896,7 +896,7 @@
     <div class="loading-bar-track">
       <div class="loading-bar-fill" id="loadingFill"></div>
     </div>
-    <span class="loading-label" id="loadingLabel">正在预烘焙 3D 圣诞夜光学舞台...</span>
+    <span class="loading-label" id="loadingLabel">Preparing 3D holiday studio…</span>
   </div>
 
   <!-- Minimal Crisp Apple HUD Overlay -->
@@ -904,19 +904,19 @@
     <!-- Top Bar -->
     <header class="top-bar">
       <div class="brand-lockup">
-        <h1><span class="shimmer-text">Final Project Submission</span><span class="title-cn"> 倒计时</span></h1>
-        <span class="date-meta" id="dateMeta">同步中</span>
+        <h1><span class="shimmer-text">Final Screening Countdown</span></h1>
+        <span class="date-meta" id="dateMeta">Syncing…</span>
       </div>
 
       <div class="glass-controls">
-        <button type="button" class="apple-pill icon-glass-btn" id="resetCameraBtn" aria-label="重置视角" title="重置视角">
+        <button type="button" class="apple-pill icon-glass-btn" id="resetCameraBtn" aria-label="Reset View" title="Reset View">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
             <path d="M3 3v5h5" />
           </svg>
         </button>
 
-        <button type="button" class="apple-pill icon-glass-btn" id="soundToggleBtn" aria-label="切换提示音" aria-pressed="true" title="音效">
+        <button type="button" class="apple-pill icon-glass-btn" id="soundToggleBtn" aria-label="Toggle Sound" aria-pressed="true" title="Sound">
           <svg id="soundOnSvg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M11 5L6 9H3v6h3l5 4V5z"></path>
             <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
@@ -931,32 +931,26 @@
       </div>
     </header>
 
-    <!-- Non-Selectable Projected 3D Progress Bar Labels -->
+    <!-- Non-Selectable Projected 3D Progress Bar Endpoints -->
     <div class="stage-labels" id="stageLabels" aria-hidden="false">
-      <div class="bar-projected-row" id="barHeaderRow">
-        <span class="progress-title">今日进程</span>
-        <span class="progress-percent" id="progressPercent">0.0%</span>
-      </div>
-
       <div class="bar-projected-row bar-scale-row" id="barScaleRow">
         <span>00:00</span>
-        <span id="liveClockInline">当前 00:00:00</span>
-        <span>23:59</span>
+        <span>13:00</span>
       </div>
     </div>
 
-    <!-- Floating Gift Box +1:00 Bonus Pills -->
+    <!-- Floating Gift Box +1:00 Bonus Pills (Positioned Above 3D Countdown Digits) -->
     <div class="bonus-toast-layer" id="bonusToastLayer" aria-live="off"></div>
 
     <!-- High-Contrast Crimson-Gold Scam Prank Banner -->
     <div class="scam-banner" id="scamBanner" role="status" aria-live="polite">
       <span class="scam-delta-tag" id="scamDeltaTag">-01:00</span>
-      <span class="scam-banner-text" id="scamBannerText">That's a scam. 加油继续干吧！</span>
+      <span class="scam-banner-text" id="scamBannerText">That's a scam. Keep grinding!</span>
     </div>
 
     <!-- Floating Fruit Ninja Bullet-Time Combo HUD -->
     <div class="combo-hud" id="comboHud" aria-live="off">
-      <span class="combo-callout" id="comboCallout">狂切大大苹果!</span>
+      <span class="combo-callout" id="comboCallout">SLICE THE GIANT APPLE!</span>
       <div class="combo-badge-wrap">
         <span class="combo-burst-ring" id="comboBurstRing" aria-hidden="true"></span>
         <div class="combo-badge" id="comboBadge">
@@ -970,10 +964,10 @@
     <footer class="stage-footer">
       <div class="footer-inner">
         <div class="footer-left">
-          <span class="counter-text" id="appleCounterText">点/长按圣诞苹果树掉苹果或礼盒 · 划切大大苹果触发子弹时间</span>
-          <button type="button" class="apple-pill harvest-pill" id="harvestBtn" hidden>收起苹果</button>
+          <span class="counter-text" id="appleCounterText">Tap or hold the tree · Slice giant apples for bullet time</span>
+          <button type="button" class="apple-pill harvest-pill" id="harvestBtn" hidden>Clear</button>
         </div>
-        <span class="footer-right">目标时刻 23:59:00</span>
+        <span class="footer-right">Target Dec 8 · 13:00</span>
       </div>
     </footer>
 
