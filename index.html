@@ -1,0 +1,3143 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Final Project Submission 倒计时</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3CradialGradient id='a' cx='32%25' cy='26%25' r='72%25'%3E%3Cstop offset='0%25' stop-color='%23FFA6A0'/%3E%3Cstop offset='42%25' stop-color='%23FF375F'/%3E%3Cstop offset='88%25' stop-color='%23B8002E'/%3E%3C/radialGradient%3E%3C/defs%3E%3Cpath d='M33 14c4-7 12-8 14-2-5 3-10 4-14 2z' fill='%2338D96C'/%3E%3Cpath d='M32 20c-11-4-23 5-22 19 1 14 11 23 22 19 11 4 21-5 22-19 1-14-11-23-22-19z' fill='url(%23a)' stroke='%23FFFFFF' stroke-opacity='0.55' stroke-width='2'/%3E%3Cellipse cx='23' cy='32' rx='4.5' ry='8' transform='rotate(-22 23 32)' fill='%23FFFFFF' fill-opacity='0.78'/%3E%3C/svg%3E" />
+  <style>
+    :root {
+      /* Apple SF Pro System Typography & strict 3-step body scale */
+      --font-display: -apple-system, BlinkMacSystemFont, "SF Pro Display", "PingFang SC", "Helvetica Neue", sans-serif;
+      --font-text: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Helvetica Neue", sans-serif;
+
+      --text-lg: 1.0625rem;   /* 17px Apple HIG Body / Nav Lead */
+      --text-md: 0.9375rem;   /* 15px Apple Subheadline */
+      --text-sm: 0.8125rem;   /* 13px Apple Footnote */
+
+      /* Apple Fluid Motion curves */
+      --ease-apple: cubic-bezier(0.22, 1, 0.36, 1);
+      --ease-spring: cubic-bezier(0.32, 1.38, 0.52, 1);
+
+      /* =========================================================
+         DEFAULT THEME: Apple Inc. Obsidian Studio (Pro / iOS 26 Dark)
+      ========================================================= */
+      --studio-bg: #000000;
+      --studio-surface: #0a0a0c;
+
+      --ink-primary: #f5f5f7;
+      --ink-secondary: rgba(245, 245, 247, 0.68);
+      --ink-tertiary: rgba(245, 245, 247, 0.46);
+      --ink-hairline: rgba(255, 255, 255, 0.11);
+
+      /* Sculpted Titanium / Liquid Glass Clock Numeral Finish */
+      --clock-grad-top: #ffffff;
+      --clock-grad-mid: #f2f2f7;
+      --clock-grad-bot: #9a9aa6;
+      --clock-glow: rgba(255, 255, 255, 0.12);
+
+      /* Optical Liquid Glass Material Tokens (controls & progress capsule only) */
+      --lg-fill-top: rgba(255, 255, 255, 0.12);
+      --lg-fill-mid: rgba(255, 255, 255, 0.045);
+      --lg-fill-bot: rgba(255, 255, 255, 0.09);
+      --lg-rim-top: rgba(255, 255, 255, 0.58);
+      --lg-rim-side: rgba(255, 255, 255, 0.12);
+      --lg-rim-bot: rgba(165, 210, 255, 0.32);
+      --lg-shadow:
+        0 24px 48px -12px rgba(0, 0, 0, 0.72),
+        0 6px 18px -4px rgba(0, 0, 0, 0.45),
+        inset 0 1px 1px rgba(255, 255, 255, 0.42),
+        inset 0 -1px 2px rgba(255, 255, 255, 0.10);
+      --lg-thumb-bg: rgba(255, 255, 255, 0.20);
+      --lg-thumb-shadow:
+        0 2px 10px rgba(0, 0, 0, 0.42),
+        inset 0 1px 0.5px rgba(255, 255, 255, 0.46);
+
+      /* Apple Semantic System Accent */
+      --accent: #2997ff;
+      --accent-bright: #64d2ff;
+
+      /* Liquid Glass Progress Capsule */
+      --capsule-bg: rgba(255, 255, 255, 0.065);
+      --capsule-shadow:
+        inset 0 2px 5px rgba(0, 0, 0, 0.62),
+        inset 0 -1px 1.5px rgba(255, 255, 255, 0.24),
+        0 14px 36px -8px rgba(0, 0, 0, 0.78);
+      --capsule-fill-1: #0a84ff;
+      --capsule-fill-2: #5ac8fa;
+      --capsule-fill-3: #e5f6ff;
+      --capsule-fill-glow: rgba(41, 151, 255, 0.45);
+      --ripple-fill: rgba(175, 232, 255, 0.95);
+      --ripple-empty: rgba(255, 255, 255, 0.75);
+
+      /* Tree Optical Base */
+      --tree-plinth-stroke: rgba(255, 255, 255, 0.24);
+      --tree-plinth-fill: rgba(255, 255, 255, 0.07);
+
+      /* Agent Harness Shimmer Title Tokens (Obsidian Dark) */
+      --shimmer-base: #8e8e93;
+      --shimmer-mid: #d1d1d6;
+      --shimmer-peak: #ffffff;
+
+      /* Leading Meniscus Orb Tokens */
+      --orb-core: rgba(255, 255, 255, 0.98);
+      --orb-mid: rgba(226, 246, 255, 0.88);
+      --orb-rim: rgba(255, 255, 255, 0.92);
+      --orb-glow-1: rgba(255, 255, 255, 0.88);
+      --orb-glow-2: rgba(100, 210, 255, 0.72);
+    }
+
+    /* =========================================================
+       LIGHT THEME: Apple Inc. Gallery Alabaster (#F5F5F7)
+    ========================================================= */
+    html[data-theme="light"] {
+      --studio-bg: #f5f5f7;
+      --studio-surface: #ffffff;
+
+      --ink-primary: #1d1d1f;
+      --ink-secondary: #515154;
+      --ink-tertiary: #6e6e73;
+      --ink-hairline: rgba(29, 29, 31, 0.09);
+
+      --clock-grad-top: #000000;
+      --clock-grad-mid: #1d1d1f;
+      --clock-grad-bot: #424245;
+      --clock-glow: rgba(29, 29, 31, 0.04);
+
+      --lg-fill-top: rgba(255, 255, 255, 0.76);
+      --lg-fill-mid: rgba(255, 255, 255, 0.46);
+      --lg-fill-bot: rgba(255, 255, 255, 0.68);
+      --lg-rim-top: rgba(255, 255, 255, 0.98);
+      --lg-rim-side: rgba(29, 29, 31, 0.08);
+      --lg-rim-bot: rgba(29, 29, 31, 0.14);
+      --lg-shadow:
+        0 18px 40px -14px rgba(0, 0, 0, 0.12),
+        0 4px 12px -4px rgba(0, 0, 0, 0.06),
+        inset 0 1.5px 1px rgba(255, 255, 255, 0.95),
+        inset 0 -1px 1.5px rgba(29, 29, 31, 0.05);
+      --lg-thumb-bg: rgba(255, 255, 255, 0.96);
+      --lg-thumb-shadow:
+        0 2px 8px rgba(0, 0, 0, 0.10),
+        0 0.5px 1px rgba(0, 0, 0, 0.08),
+        inset 0 1px 0 rgba(255, 255, 255, 1);
+
+      --accent: #0071e3;
+      --accent-bright: #2997ff;
+
+      --capsule-bg: rgba(255, 255, 255, 0.54);
+      --capsule-shadow:
+        inset 0 2px 4px rgba(29, 29, 31, 0.10),
+        inset 0 -1.5px 2px rgba(255, 255, 255, 0.96),
+        0 12px 30px -10px rgba(0, 0, 0, 0.12);
+      --capsule-fill-1: #0071e3;
+      --capsule-fill-2: #2997ff;
+      --capsule-fill-3: #8fd4ff;
+      --capsule-fill-glow: rgba(0, 113, 227, 0.28);
+      --ripple-fill: rgba(255, 255, 255, 0.96);
+      --ripple-empty: rgba(0, 113, 227, 0.42);
+
+      --tree-plinth-stroke: rgba(29, 29, 31, 0.10);
+      --tree-plinth-fill: rgba(255, 255, 255, 0.62);
+
+      /* Agent Harness Shimmer Title Tokens (Gallery Alabaster Light) */
+      --shimmer-base: #515154;
+      --shimmer-mid: #0071e3;
+      --shimmer-peak: #38a3ff;
+
+      /* Leading Meniscus Orb Tokens (Light Harmony) */
+      --orb-core: rgba(255, 255, 255, 1);
+      --orb-mid: rgba(212, 238, 255, 0.94);
+      --orb-rim: rgba(255, 255, 255, 0.98);
+      --orb-glow-1: rgba(255, 255, 255, 0.96);
+      --orb-glow-2: rgba(0, 113, 227, 0.42);
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      height: 100%;
+    }
+
+    body {
+      font-family: var(--font-text);
+      color: var(--ink-primary);
+      background-color: var(--studio-bg);
+      min-height: 100dvh;
+      overflow-x: hidden;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+      text-rendering: optimizeLegibility;
+      transition: background-color 420ms var(--ease-apple), color 320ms var(--ease-apple);
+    }
+
+    body.is-dragging-apple {
+      user-select: none;
+      -webkit-user-select: none;
+      cursor: grabbing;
+    }
+
+    /* Hidden SVG Filter Definitions for Real Optical Liquid Glass Refraction */
+    .svg-optical-defs {
+      position: fixed;
+      width: 0;
+      height: 0;
+      pointer-events: none;
+      overflow: hidden;
+    }
+
+    /* =========================================================
+       1. Apple Studio Optical Horizon Canvas (Sharp Light Curves
+          so Liquid Glass genuinely refracts visible light!)
+    ========================================================= */
+    .studio-backdrop {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 0;
+      pointer-events: none;
+      display: block;
+    }
+
+    /* =========================================================
+       2. Top Minimal Apple Navigation Chrome (Borderless y=0)
+    ========================================================= */
+    .top-bar {
+      position: relative;
+      z-index: 10;
+      width: 100%;
+      max-width: 1040px;
+      margin: 0 auto;
+      padding: clamp(18px, 3vw, 28px) clamp(20px, 4vw, 40px) 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .brand-lockup {
+      display: flex;
+      align-items: baseline;
+      gap: 12px;
+      min-width: 0;
+      flex-wrap: wrap;
+    }
+
+    .brand-lockup h1 {
+      font-family: var(--font-display);
+      font-size: var(--text-lg);
+      font-weight: 600;
+      letter-spacing: -0.022em;
+      color: var(--ink-primary);
+      line-height: 1.25;
+      white-space: nowrap;
+      display: inline-flex;
+      align-items: baseline;
+      flex-wrap: nowrap;
+    }
+
+    /* Signature GPT / Agent Harness Thinking Light-Sweep Shimmer */
+    .shimmer-text {
+      display: inline-block;
+      color: transparent;
+      -webkit-text-fill-color: transparent;
+      background-image: linear-gradient(
+        110deg,
+        var(--shimmer-base) 0%,
+        var(--shimmer-base) 36%,
+        var(--shimmer-mid) 44%,
+        var(--shimmer-peak) 50%,
+        var(--shimmer-mid) 56%,
+        var(--shimmer-base) 64%,
+        var(--shimmer-base) 100%
+      );
+      background-size: 260% 100%;
+      background-position: 100% 0;
+      -webkit-background-clip: text;
+      background-clip: text;
+      animation: harness-shimmer 2.4s ease-in-out infinite;
+      will-change: background-position;
+    }
+
+    .title-cn {
+      color: var(--ink-primary);
+      font-weight: 600;
+      margin-left: 0.24em;
+    }
+
+    @keyframes harness-shimmer {
+      0%   { background-position: 100% 0; }
+      100% { background-position: 0% 0; }
+    }
+
+    .date-meta {
+      font-size: var(--text-sm);
+      font-weight: 400;
+      color: var(--ink-tertiary);
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -0.01em;
+      white-space: nowrap;
+    }
+
+    /* =========================================================
+       3. True Apple Liquid Glass Floating Controls
+    ========================================================= */
+    .glass-controls {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+
+    /* Shared Optical Liquid Glass Capsule Material */
+    .liquid-pill {
+      position: relative;
+      border-radius: 999px;
+      background: linear-gradient(
+        160deg,
+        var(--lg-fill-top) 0%,
+        var(--lg-fill-mid) 52%,
+        var(--lg-fill-bot) 100%
+      );
+      -webkit-backdrop-filter: blur(24px) saturate(190%);
+      backdrop-filter: blur(24px) saturate(190%);
+      box-shadow: var(--lg-shadow);
+      isolation: isolate;
+      transition:
+        transform 180ms var(--ease-apple),
+        background 320ms var(--ease-apple),
+        box-shadow 320ms var(--ease-apple);
+    }
+
+    /* Optical Fresnel Specular Rim */
+    .liquid-pill::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      padding: 1px;
+      background: linear-gradient(
+        142deg,
+        var(--lg-rim-top) 0%,
+        var(--lg-rim-side) 42%,
+        var(--lg-rim-side) 62%,
+        var(--lg-rim-bot) 100%
+      );
+      -webkit-mask:
+        linear-gradient(#000 0 0) content-box,
+        linear-gradient(#000 0 0);
+      -webkit-mask-composite: xor;
+      mask:
+        linear-gradient(#000 0 0) content-box,
+        linear-gradient(#000 0 0);
+      mask-composite: exclude;
+      pointer-events: none;
+      z-index: 2;
+    }
+
+    /* Chromium GPU SVG Lens Refraction Layer when supported */
+    .has-lens .liquid-lens-layer {
+      -webkit-backdrop-filter: url(#lg-bar-refract) blur(10px) saturate(185%) brightness(1.04);
+      backdrop-filter: url(#lg-bar-refract) blur(10px) saturate(185%) brightness(1.04);
+    }
+
+    .segmented-glass {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      padding: 3px;
+      min-height: 36px;
+      align-items: center;
+    }
+
+    .segmented-thumb {
+      position: absolute;
+      top: 3px;
+      left: 3px;
+      width: calc(50% - 3px);
+      height: calc(100% - 6px);
+      border-radius: 999px;
+      background: var(--lg-thumb-bg);
+      box-shadow: var(--lg-thumb-shadow);
+      transform: translateX(0);
+      transition:
+        transform 260ms var(--ease-spring),
+        background-color 260ms var(--ease-apple);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    html[data-theme="light"] .segmented-thumb {
+      transform: translateX(100%);
+    }
+
+    .segmented-btn {
+      position: relative;
+      z-index: 1;
+      border: 0;
+      background: transparent;
+      color: var(--ink-secondary);
+      font-family: inherit;
+      font-size: var(--text-sm);
+      font-weight: 500;
+      padding: 6px 14px;
+      border-radius: 999px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: color 180ms var(--ease-apple), transform 120ms var(--ease-apple);
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .segmented-btn[aria-pressed="true"] {
+      color: var(--ink-primary);
+      font-weight: 600;
+    }
+
+    .segmented-btn:active {
+      transform: scale(0.95);
+    }
+
+    .icon-glass-btn {
+      width: 36px;
+      height: 36px;
+      border: 0;
+      color: var(--ink-primary);
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .icon-glass-btn:hover {
+      transform: scale(1.04);
+    }
+
+    .icon-glass-btn.is-pressed,
+    .icon-glass-btn:active {
+      transform: scale(0.92);
+    }
+
+    .icon-glass-btn svg {
+      width: 16px;
+      height: 16px;
+      display: block;
+    }
+
+    .icon-glass-btn svg[hidden] {
+      display: none;
+    }
+
+    .segmented-btn:focus-visible,
+    .icon-glass-btn:focus-visible,
+    .tree-trigger:focus-visible,
+    .harvest-pill:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 3px;
+    }
+
+    /* =========================================================
+       4. Main Open Cupertino Stage (No Clumsy Card Box!)
+    ========================================================= */
+    .stage-main {
+      position: relative;
+      z-index: 2;
+      flex: 1 0 auto;
+      width: 100%;
+      max-width: 960px;
+      margin: 0 auto;
+      padding: clamp(24px, 5vh, 52px) clamp(20px, 4vw, 40px) clamp(28px, 4vh, 44px);
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      gap: clamp(32px, 5.5vh, 56px);
+    }
+
+    /* Monumental Apple Lock Screen / Keynote Countdown */
+    .hero-clock {
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      gap: clamp(14px, 2.2vh, 20px);
+    }
+
+    .clock-readout {
+      display: flex;
+      align-items: flex-start;
+      justify-content: center;
+      gap: clamp(6px, 2.2vw, 22px);
+      font-variant-numeric: tabular-nums;
+      user-select: none;
+    }
+
+    .clock-unit {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      min-width: clamp(82px, 21vw, 210px);
+    }
+
+    .clock-digits {
+      font-family: var(--font-display);
+      font-size: clamp(3.75rem, 13.2vw, 9.25rem);
+      font-weight: 600;
+      letter-spacing: -0.055em;
+      line-height: 0.92;
+      display: inline-flex;
+      justify-content: center;
+      filter: drop-shadow(0 10px 28px var(--clock-glow));
+    }
+
+    .digit-slot {
+      display: inline-block;
+      background: linear-gradient(
+        180deg,
+        var(--clock-grad-top) 0%,
+        var(--clock-grad-mid) 56%,
+        var(--clock-grad-bot) 100%
+      );
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+      will-change: transform;
+    }
+
+    .digit-slot.tick {
+      animation: apple-digit-settle 220ms var(--ease-apple);
+    }
+
+    @keyframes apple-digit-settle {
+      0%   { transform: translateY(4px) scale(0.985); }
+      100% { transform: translateY(0) scale(1); }
+    }
+
+    .clock-unit-label {
+      font-size: var(--text-sm);
+      font-weight: 500;
+      color: var(--ink-tertiary);
+      letter-spacing: 0.04em;
+    }
+
+    .clock-colon {
+      font-family: var(--font-display);
+      font-size: clamp(3.1rem, 10.6vw, 7.6rem);
+      font-weight: 300;
+      line-height: 0.86;
+      color: var(--ink-tertiary);
+      opacity: 0.65;
+      transition: opacity 280ms var(--ease-apple);
+    }
+
+    .clock-colon.dim {
+      opacity: 0.24;
+    }
+
+    .clock-caption {
+      font-size: var(--text-lg);
+      font-weight: 400;
+      color: var(--ink-secondary);
+      letter-spacing: -0.015em;
+      font-variant-numeric: tabular-nums;
+      line-height: 1.45;
+    }
+
+    /* =========================================================
+       5. Interactive Liquid Glass Progress Capsule + Cute
+          Apple Inc. Crystal Bonsai Tree on the Right
+    ========================================================= */
+    .orchard-stage {
+      position: relative;
+      width: 100%;
+      max-width: 820px;
+      padding-top: clamp(38px, 6vw, 56px);
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+    }
+
+    .orchard-stage.is-dragging {
+      touch-action: none;
+      cursor: grabbing;
+    }
+
+    .orchard-stage.can-grab {
+      cursor: grab;
+    }
+
+    .physics-canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 6;
+      pointer-events: none;
+    }
+
+    .orchard-row {
+      position: relative;
+      z-index: 3;
+      display: flex;
+      align-items: flex-end;
+      gap: clamp(14px, 2.8vw, 28px);
+      width: 100%;
+    }
+
+    /* Progress Bar Column */
+    .progress-col {
+      flex: 1 1 auto;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      padding-bottom: 4px;
+    }
+
+    .progress-header {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 34px; /* Dedicated clear optical shelf for bouncing/stacked apples */
+      user-select: none;
+      -webkit-user-select: none;
+      pointer-events: none;
+    }
+
+    .progress-title {
+      font-size: var(--text-sm);
+      font-weight: 500;
+      color: var(--ink-tertiary);
+      letter-spacing: -0.01em;
+    }
+
+    .progress-percent {
+      font-family: var(--font-display);
+      font-size: var(--text-md);
+      font-weight: 600;
+      color: var(--ink-primary);
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -0.02em;
+    }
+
+    /* Sculpted Thick Apple Liquid Glass Progress Capsule */
+    .capsule-wrap {
+      position: relative;
+      width: 100%;
+      will-change: transform;
+    }
+
+    .capsule-track {
+      position: relative;
+      width: 100%;
+      height: 28px;
+      border-radius: 999px;
+      background: var(--capsule-bg);
+      box-shadow: var(--capsule-shadow);
+      -webkit-backdrop-filter: blur(22px) saturate(195%);
+      backdrop-filter: blur(22px) saturate(195%);
+      overflow: hidden;
+      isolation: isolate;
+      transition: background-color 360ms var(--ease-apple);
+    }
+
+    /* Refractive Optical Rim + Top Fresnel Glint */
+    .capsule-track::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      padding: 1.25px;
+      background: linear-gradient(
+        175deg,
+        var(--lg-rim-top) 0%,
+        var(--lg-rim-side) 46%,
+        var(--lg-rim-bot) 100%
+      );
+      -webkit-mask:
+        linear-gradient(#000 0 0) content-box,
+        linear-gradient(#000 0 0);
+      -webkit-mask-composite: xor;
+      mask:
+        linear-gradient(#000 0 0) content-box,
+        linear-gradient(#000 0 0);
+      mask-composite: exclude;
+      pointer-events: none;
+      z-index: 6;
+    }
+
+    /* Continuous cylindrical glass specular highlight */
+    .capsule-track::after {
+      content: "";
+      position: absolute;
+      left: 8px;
+      right: 8px;
+      top: 2.5px;
+      height: 8px;
+      border-radius: 999px;
+      background: linear-gradient(
+        180deg,
+        rgba(255, 255, 255, 0.56) 0%,
+        rgba(255, 255, 255, 0.0) 100%
+      );
+      pointer-events: none;
+      z-index: 5;
+    }
+
+    html[data-theme="dark"] .capsule-track::after {
+      background: linear-gradient(
+        180deg,
+        rgba(255, 255, 255, 0.30) 0%,
+        rgba(255, 255, 255, 0.0) 100%
+      );
+    }
+
+    /* Pointer-reactive optical glint across the glass capsule */
+    .capsule-sheen {
+      position: absolute;
+      inset: 0;
+      z-index: 4;
+      pointer-events: none;
+      background: radial-gradient(
+        180px circle at var(--bx, 50%) 50%,
+        rgba(255, 255, 255, 0.24),
+        transparent 72%
+      );
+      opacity: 0;
+      transition: opacity 240ms var(--ease-apple);
+    }
+
+    .orchard-stage:hover .capsule-sheen {
+      opacity: 1;
+    }
+
+    .capsule-fill {
+      position: relative;
+      height: 100%;
+      width: 0%;
+      min-width: 18px;
+      border-radius: 999px;
+      background: linear-gradient(
+        90deg,
+        var(--capsule-fill-1) 0%,
+        var(--capsule-fill-2) 66%,
+        var(--capsule-fill-3) 100%
+      );
+      box-shadow:
+        0 0 26px var(--capsule-fill-glow),
+        inset 0 -3px 6px rgba(0, 24, 72, 0.28),
+        inset 0 1.5px 2px rgba(255, 255, 255, 0.65);
+      transition: width 460ms var(--ease-apple);
+      overflow: hidden;
+      z-index: 2;
+    }
+
+    .capsule-fill.final-hour {
+      background: linear-gradient(90deg, #0a84ff 0%, #bf5af2 56%, #ff375f 100%);
+      box-shadow:
+        0 0 28px rgba(255, 55, 95, 0.45),
+        inset 0 -3px 6px rgba(72, 8, 28, 0.28),
+        inset 0 1.5px 2px rgba(255, 255, 255, 0.65);
+    }
+
+    /* Internal gentle leftward optical current backdrop */
+    .capsule-fill::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(
+        270deg,
+        rgba(255, 255, 255, 0.34) 0%,
+        rgba(255, 255, 255, 0.08) 28%,
+        rgba(255, 255, 255, 0) 68%
+      );
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    /* Leftward-flowing luminous particles canvas inside the filled bar */
+    .fill-particles-canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 2;
+      display: block;
+    }
+
+    /* Luminous circular frosted-white meniscus orb at leading right tip */
+    .capsule-meniscus-orb {
+      position: absolute;
+      right: 4px;
+      top: 50%;
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      transform: translateY(-50%);
+      pointer-events: none;
+      z-index: 3;
+      background:
+        radial-gradient(circle at 34% 30%, var(--orb-core) 0%, var(--orb-mid) 48%, rgba(255, 255, 255, 0.42) 82%, var(--orb-rim) 100%);
+      border: 1px solid rgba(255, 255, 255, 0.85);
+      box-shadow:
+        0 0 12px var(--orb-glow-1),
+        0 0 22px var(--orb-glow-2),
+        inset 0 1.5px 2px rgba(255, 255, 255, 1),
+        inset 0 -1.5px 3px rgba(10, 132, 255, 0.28);
+    }
+
+    .capsule-meniscus-orb::after {
+      content: "";
+      position: absolute;
+      top: 3px;
+      left: 4px;
+      width: 6px;
+      height: 3.5px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.96);
+      transform: rotate(-24deg);
+    }
+
+    .capsule-fill.final-hour .capsule-meniscus-orb {
+      box-shadow:
+        0 0 12px rgba(255, 255, 255, 0.92),
+        0 0 22px rgba(255, 55, 95, 0.65),
+        inset 0 1.5px 2px rgba(255, 255, 255, 1),
+        inset 0 -1.5px 3px rgba(255, 55, 95, 0.25);
+    }
+
+    /* Caustic Ripple + Under-Apple Refraction Glow Layer inside Glass Tube */
+    .capsule-ripples {
+      position: absolute;
+      inset: 0;
+      z-index: 3;
+      pointer-events: none;
+      overflow: hidden;
+      border-radius: inherit;
+    }
+
+    .caustic-pulse {
+      position: absolute;
+      top: 50%;
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      transform: translate(-50%, -50%) scale(0.2);
+      opacity: 0.95;
+      animation: caustic-wave 560ms var(--ease-apple) forwards;
+    }
+
+    @keyframes caustic-wave {
+      0%   { transform: translate(-50%, -50%) scale(0.2); opacity: 0.95; }
+      100% { transform: translate(-50%, -50%) scale(3.2); opacity: 0; }
+    }
+
+    .progress-scale {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: var(--text-sm);
+      font-weight: 400;
+      color: var(--ink-tertiary);
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -0.01em;
+      user-select: none;
+      -webkit-user-select: none;
+      pointer-events: none;
+    }
+
+    /* =========================================================
+       6. Cupertino Sculpted Liquid Glass Cute Apple Tree
+          (Minimalist, Jewel-Like, Clickable — Right of Bar)
+    ========================================================= */
+    .tree-col {
+      flex: 0 0 auto;
+      position: relative;
+      width: clamp(86px, 15.5vw, 118px);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      margin-top: clamp(-32px, -5vw, -44px);
+      z-index: 7;
+    }
+
+    .tree-trigger {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 136 / 160;
+      border: 0;
+      background: transparent;
+      padding: 0;
+      cursor: pointer;
+      display: block;
+      -webkit-tap-highlight-color: transparent;
+      transform-origin: 50% 88%;
+      transition: transform 180ms var(--ease-apple), filter 240ms var(--ease-apple);
+    }
+
+    .tree-trigger:hover {
+      transform: scale(1.04);
+      filter: drop-shadow(0 12px 24px rgba(48, 209, 88, 0.22));
+    }
+
+    .tree-trigger.is-pressed {
+      transform: scale(0.94);
+    }
+
+    .tree-svg {
+      width: 100%;
+      height: 100%;
+      overflow: visible;
+      display: block;
+    }
+
+    .tree-canopy-group {
+      transform-box: view-box;
+      transform-origin: 68px 104px;
+      will-change: transform;
+    }
+
+    .tree-apple-slot {
+      transform-box: fill-box;
+      transform-origin: center top;
+      transition: opacity 140ms var(--ease-apple), transform 380ms var(--ease-spring);
+    }
+
+    .tree-apple-slot.picked {
+      opacity: 0;
+      transform: scale(0.12);
+    }
+
+    .tree-apple-slot.regrowing {
+      animation: crystal-regrow 540ms var(--ease-spring) forwards;
+    }
+
+    @keyframes crystal-regrow {
+      0%   { opacity: 0; transform: scale(0.15); }
+      55%  { opacity: 1; transform: scale(1.16); }
+      100% { opacity: 1; transform: scale(1); }
+    }
+
+    .tree-bud-dot {
+      transform-box: fill-box;
+      transform-origin: center;
+      opacity: 0;
+      transform: scale(0.2);
+      transition: opacity 220ms var(--ease-apple), transform 300ms var(--ease-spring);
+    }
+
+    .tree-bud-dot.blooming {
+      opacity: 1;
+      transform: scale(1);
+    }
+
+    /* =========================================================
+       7. Minimal Cupertino Footer Strip
+    ========================================================= */
+    .stage-footer {
+      width: 100%;
+      max-width: 820px;
+      padding-top: 18px;
+      border-top: 1px solid var(--ink-hairline);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      font-size: var(--text-sm);
+      color: var(--ink-tertiary);
+      flex-wrap: wrap;
+    }
+
+    .footer-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .harvest-pill {
+      border: 0;
+      color: var(--ink-primary);
+      font-family: inherit;
+      font-size: var(--text-sm);
+      font-weight: 500;
+      padding: 6px 14px;
+      cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .harvest-pill:hover {
+      transform: translateY(-1px);
+    }
+
+    .harvest-pill.is-pressed,
+    .harvest-pill:active {
+      transform: scale(0.95);
+    }
+
+    .harvest-pill[hidden] {
+      display: none;
+    }
+
+    .footer-right {
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    /* Mobile (390px) precision tuning */
+    @media (max-width: 600px) {
+      .top-bar {
+        padding: 16px 20px 0;
+        display: grid;
+        grid-template-columns: 1fr auto;
+        align-items: center;
+        gap: 10px 12px;
+      }
+
+      .brand-lockup {
+        display: contents;
+      }
+
+      .brand-lockup h1 {
+        grid-column: 1 / -1;
+        grid-row: 1;
+        font-size: clamp(0.95rem, 4.2vw, 1.0625rem);
+      }
+
+      .date-meta {
+        grid-column: 1;
+        grid-row: 2;
+      }
+
+      .glass-controls {
+        grid-column: 2;
+        grid-row: 2;
+        justify-self: end;
+      }
+    }
+
+    @media (max-width: 540px) {
+      .stage-main {
+        padding: 20px 20px 26px;
+        gap: 32px;
+      }
+
+      .clock-unit {
+        min-width: 78px;
+      }
+
+      .clock-caption {
+        font-size: var(--text-md);
+      }
+
+      .orchard-stage {
+        padding-top: 28px;
+      }
+
+      .progress-header {
+        margin-bottom: 30px;
+      }
+
+      .orchard-row {
+        gap: 10px;
+      }
+
+      .capsule-track {
+        height: 24px;
+      }
+
+      .capsule-meniscus-orb {
+        width: 17px;
+        height: 17px;
+        right: 3.5px;
+      }
+
+      .tree-col {
+        width: 80px;
+        margin-top: -26px;
+      }
+
+      .footer-left {
+        width: 100%;
+        justify-content: space-between;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .shimmer-text {
+        animation: none !important;
+        background-image: none !important;
+        -webkit-background-clip: border-box !important;
+        background-clip: border-box !important;
+        color: var(--ink-primary) !important;
+        -webkit-text-fill-color: var(--ink-primary) !important;
+      }
+      .digit-slot.tick,
+      .caustic-pulse,
+      .tree-apple-slot.regrowing {
+        animation-duration: 0.01ms !important;
+      }
+      .segmented-thumb,
+      .capsule-fill,
+      .tree-trigger,
+      .liquid-pill {
+        transition-duration: 0.01ms !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <!-- Procedural Optical Liquid Glass SVG Refraction Filter (sRGB color space per Liquid Glass spec) -->
+  <svg class="svg-optical-defs" aria-hidden="true">
+    <defs>
+      <filter id="lg-bar-refract" x="-8%" y="-24%" width="116%" height="148%" color-interpolation-filters="sRGB">
+        <feImage id="lgBarDispImg" href="" result="dispMap" preserveAspectRatio="none" />
+        <feDisplacementMap
+          in="SourceGraphic"
+          in2="dispMap"
+          scale="18"
+          xChannelSelector="R"
+          yChannelSelector="G"
+          result="refracted"
+        />
+      </filter>
+    </defs>
+  </svg>
+
+  <!-- Architectural Apple Studio Light Canvas (gives Liquid Glass crisp optics to refract) -->
+  <canvas class="studio-backdrop" id="studioBackdrop" aria-hidden="true"></canvas>
+
+  <!-- Borderless Minimal Apple Navigation Bar -->
+  <header class="top-bar">
+    <div class="brand-lockup">
+      <h1><span class="shimmer-text">Final Project Submission</span><span class="title-cn"> 倒计时</span></h1>
+      <span class="date-meta" id="dateMeta">同步中</span>
+    </div>
+
+    <div class="glass-controls">
+      <div class="liquid-pill segmented-glass" role="group" aria-label="外观主题">
+        <span class="segmented-thumb" aria-hidden="true"></span>
+        <button type="button" class="segmented-btn" id="themeDarkBtn" aria-pressed="true">深空黑</button>
+        <button type="button" class="segmented-btn" id="themeLightBtn" aria-pressed="false">星光银</button>
+      </div>
+
+      <button type="button" class="liquid-pill icon-glass-btn" id="soundToggleBtn" aria-label="切换提示音" aria-pressed="true" title="音效">
+        <svg id="soundOnSvg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M11 5L6 9H3v6h3l5 4V5z"></path>
+          <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+          <path d="M18.8 5.2a9.5 9.5 0 0 1 0 13.6"></path>
+        </svg>
+        <svg id="soundOffSvg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" hidden>
+          <path d="M11 5L6 9H3v6h3l5 4V5z"></path>
+          <line x1="22" y1="9" x2="16" y2="15"></line>
+          <line x1="16" y1="9" x2="22" y2="15"></line>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- Open Cupertino Stage -->
+  <main class="stage-main">
+    <!-- Monumental Apple Lock Screen / Keynote Countdown -->
+    <section class="hero-clock" aria-label="今日 23:59 倒计时">
+      <div class="clock-readout" role="timer" aria-live="off">
+        <div class="clock-unit">
+          <div class="clock-digits">
+            <span class="digit-slot" id="h1">0</span><span class="digit-slot" id="h2">0</span>
+          </div>
+          <span class="clock-unit-label">时</span>
+        </div>
+
+        <span class="clock-colon" id="colon1" aria-hidden="true">:</span>
+
+        <div class="clock-unit">
+          <div class="clock-digits">
+            <span class="digit-slot" id="m1">0</span><span class="digit-slot" id="m2">0</span>
+          </div>
+          <span class="clock-unit-label">分</span>
+        </div>
+
+        <span class="clock-colon" id="colon2" aria-hidden="true">:</span>
+
+        <div class="clock-unit">
+          <div class="clock-digits">
+            <span class="digit-slot" id="s1">0</span><span class="digit-slot" id="s2">0</span>
+          </div>
+          <span class="clock-unit-label">秒</span>
+        </div>
+      </div>
+
+      <p class="clock-caption" id="clockCaption">正在同步本地时刻</p>
+    </section>
+
+    <!-- Optical Liquid Glass Progress Bar + Sculpted Cute Glass Apple Tree -->
+    <section class="orchard-stage" id="orchardStage" aria-label="今日时间进度条与互动液态玻璃苹果树">
+      <canvas class="physics-canvas" id="physicsCanvas" aria-hidden="true"></canvas>
+
+      <div class="orchard-row">
+        <!-- Left: Sculpted Liquid Glass Progress Capsule -->
+        <div class="progress-col">
+          <div class="progress-header">
+            <span class="progress-title">今日进程</span>
+            <span class="progress-percent" id="progressPercent">0.0%</span>
+          </div>
+
+          <div class="capsule-wrap" id="capsuleWrap">
+            <div
+              class="capsule-track liquid-lens-layer"
+              id="progressTrack"
+              role="progressbar"
+              aria-label="今日至 23:59 进度"
+              aria-valuemin="0"
+              aria-valuemax="100"
+              aria-valuenow="0"
+            >
+              <div class="capsule-fill" id="progressFill">
+                <canvas class="fill-particles-canvas" id="fillParticlesCanvas" aria-hidden="true"></canvas>
+                <span class="capsule-meniscus-orb" aria-hidden="true"></span>
+              </div>
+              <div class="capsule-ripples" id="capsuleRipples" aria-hidden="true"></div>
+              <div class="capsule-sheen" id="capsuleSheen" aria-hidden="true"></div>
+            </div>
+          </div>
+
+          <div class="progress-scale">
+            <span>00:00</span>
+            <span id="liveClockInline">00:00:00</span>
+            <span>23:59</span>
+          </div>
+        </div>
+
+        <!-- Right: Cupertino Liquid Glass Sculpted Cute Miniature Apple Tree -->
+        <div class="tree-col">
+          <button
+            type="button"
+            class="tree-trigger"
+            id="appleTreeBtn"
+            aria-label="轻点右侧液态玻璃小苹果树，掉落苹果到进度条上"
+            title="点一点掉落苹果"
+          >
+            <svg class="tree-svg" id="treeSvg" viewBox="0 0 136 160" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <defs>
+                <!-- Subtle frosted optical plinth shadow -->
+                <radialGradient id="plinthGlow" cx="50%" cy="50%" r="50%">
+                  <stop offset="0%" stop-color="#30D158" stop-opacity="0.26" />
+                  <stop offset="62%" stop-color="#64D2FF" stop-opacity="0.08" />
+                  <stop offset="100%" stop-color="#000000" stop-opacity="0" />
+                </radialGradient>
+
+                <!-- Anodized Satin Titanium Trunk -->
+                <linearGradient id="titaniumTrunk" x1="56" y1="92" x2="82" y2="148" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stop-color="#E5E5EA" />
+                  <stop offset="38%" stop-color="#AEAEB2" />
+                  <stop offset="76%" stop-color="#636366" />
+                  <stop offset="100%" stop-color="#8E8E93" />
+                </linearGradient>
+
+                <!-- Liquid Glass Frosted Jade-Emerald Canopy Layers -->
+                <radialGradient id="glassCanopyBack" cx="35%" cy="28%" r="74%">
+                  <stop offset="0%" stop-color="#6EF09A" stop-opacity="0.72" />
+                  <stop offset="56%" stop-color="#30D158" stop-opacity="0.54" />
+                  <stop offset="100%" stop-color="#146E36" stop-opacity="0.68" />
+                </radialGradient>
+
+                <radialGradient id="glassCanopyMain" cx="32%" cy="24%" r="76%">
+                  <stop offset="0%" stop-color="#C8FFDA" stop-opacity="0.82" />
+                  <stop offset="44%" stop-color="#38D96C" stop-opacity="0.68" />
+                  <stop offset="86%" stop-color="#1EA04B" stop-opacity="0.76" />
+                  <stop offset="100%" stop-color="#64E89B" stop-opacity="0.62" />
+                </radialGradient>
+
+                <linearGradient id="canopyRimGrad" x1="26" y1="22" x2="108" y2="102" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.92" />
+                  <stop offset="36%" stop-color="#FFFFFF" stop-opacity="0.20" />
+                  <stop offset="70%" stop-color="#A8FFD0" stop-opacity="0.16" />
+                  <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.58" />
+                </linearGradient>
+
+                <!-- Optical Canopy Specular Reflection Arc -->
+                <linearGradient id="canopySpecular" x1="40" y1="22" x2="72" y2="58" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.72" />
+                  <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0" />
+                </linearGradient>
+
+                <!-- Jewel-Like Liquid Glass Ruby Apple -->
+                <radialGradient id="crystalRuby" cx="32%" cy="26%" r="72%">
+                  <stop offset="0%" stop-color="#FFA6A0" />
+                  <stop offset="38%" stop-color="#FF375F" />
+                  <stop offset="78%" stop-color="#D70036" />
+                  <stop offset="100%" stop-color="#FF6985" />
+                </radialGradient>
+
+                <!-- Jewel-Like Frosted Pearl-Silver Apple -->
+                <radialGradient id="crystalSilver" cx="32%" cy="26%" r="72%">
+                  <stop offset="0%" stop-color="#FFFFFF" />
+                  <stop offset="48%" stop-color="#D1E9FF" />
+                  <stop offset="84%" stop-color="#8AB4E8" />
+                  <stop offset="100%" stop-color="#EAF5FF" />
+                </radialGradient>
+
+                <!-- Jewel-Like Translucent Mint-Jade Apple -->
+                <radialGradient id="crystalJade" cx="32%" cy="26%" r="72%">
+                  <stop offset="0%" stop-color="#E6FFD1" />
+                  <stop offset="46%" stop-color="#5CE67A" />
+                  <stop offset="85%" stop-color="#1E9E47" />
+                  <stop offset="100%" stop-color="#9EFFB5" />
+                </radialGradient>
+              </defs>
+
+              <!-- Minimal Optical Glass Plinth aligned with Progress Capsule -->
+              <ellipse cx="68" cy="150" rx="34" ry="8" fill="url(#plinthGlow)" />
+              <ellipse cx="68" cy="148.5" rx="22" ry="4.5" fill="var(--tree-plinth-fill)" stroke="var(--tree-plinth-stroke)" stroke-width="1" />
+
+              <!-- Sleek Machined Titanium Trunk & Delicate Fork -->
+              <path
+                d="M63.5 147.5
+                   C64.2 132, 64.5 117, 63.2 103
+                   C58.5 97.5, 52.5 94, 51 90.8
+                   C53.2 88.8, 58.2 91.5, 64.2 96.5
+                   C65.6 92, 66.8 88, 68 88
+                   C69.2 88, 70.4 92, 71.8 96.8
+                   C77.8 91.8, 82.8 89.2, 85 91.2
+                   C83.5 94.4, 77.5 98, 72.8 103.2
+                   C71.5 117.2, 71.8 132, 72.5 147.5
+                   C70 149, 66 149, 63.5 147.5 Z"
+                fill="url(#titaniumTrunk)"
+              />
+              <!-- Crisp Titanium Specular Edge -->
+              <path d="M65.8 145 C66.2 131, 66.4 116, 65.6 104" stroke="rgba(255,255,255,0.68)" stroke-width="1.35" stroke-linecap="round" />
+
+              <!-- Cute Translucent Glass Sprout Leaf on Stem -->
+              <path
+                d="M72.5 124 C78.5 118.5, 85 119.5, 84.5 123.8 C81 127.2, 76 127.2, 72.5 124 Z"
+                fill="url(#glassCanopyMain)"
+                stroke="rgba(255,255,255,0.62)"
+                stroke-width="0.9"
+              />
+
+              <!-- Spring-Animated Liquid Glass Tree Crown + Miniature Crystal Apples -->
+              <g class="tree-canopy-group" id="treeCanopy">
+                <!-- Back depth translucent glass lobes -->
+                <circle cx="40" cy="76" r="23" fill="url(#glassCanopyBack)" stroke="rgba(255,255,255,0.34)" stroke-width="1" />
+                <circle cx="96" cy="76" r="22.5" fill="url(#glassCanopyBack)" stroke="rgba(255,255,255,0.34)" stroke-width="1" />
+                <circle cx="68" cy="40" r="25" fill="url(#glassCanopyBack)" stroke="rgba(255,255,255,0.42)" stroke-width="1" />
+
+                <!-- Unified Sculpted Plush Glass Crown Silhouette -->
+                <path
+                  d="M68 20
+                     C82 20, 93 29.5, 95 42
+                     C108 45, 117 56.5, 117 70
+                     C117 85.5, 104.5 98, 89 98
+                     C83 98, 77.5 96.2, 73 93.2
+                     C71.4 94.4, 69.8 95, 68 95
+                     C66.2 95, 64.6 94.4, 63 93.2
+                     C58.5 96.2, 53 98, 47 98
+                     C31.5 98, 19 85.5, 19 70
+                     C19 56.5, 28 45, 41 42
+                     C43 29.5, 54 20, 68 20 Z"
+                  fill="url(#glassCanopyMain)"
+                  stroke="url(#canopyRimGrad)"
+                  stroke-width="1.35"
+                />
+
+                <!-- Optical Specular Glass Crest Highlight -->
+                <path
+                  d="M46 37 C53 27.5, 67 24.5, 79 29"
+                  stroke="rgba(255,255,255,0.78)"
+                  stroke-width="2.4"
+                  stroke-linecap="round"
+                />
+                <ellipse cx="52" cy="48" rx="19" ry="9.5" transform="rotate(-22 52 48)" fill="url(#canopySpecular)" />
+                <path
+                  d="M27 72 C26.5 62, 31 53, 39 49"
+                  stroke="rgba(255,255,255,0.48)"
+                  stroke-width="1.6"
+                  stroke-linecap="round"
+                />
+
+                <!-- 6 Hanging Cute Crystal-Glass Apples (Iconic Minimalist Silhouette) -->
+                <!-- Slot 0: Mid-Left Ruby -->
+                <g class="tree-bud-dot" data-bud="0">
+                  <circle cx="43" cy="70" r="3.8" fill="#FFFFFF" opacity="0.88" />
+                </g>
+                <g class="tree-apple-slot" data-slot="0" data-variant="ruby" data-cx="43" data-cy="71">
+                  <path d="M43.4 61.8 C44.5 59.8, 46.8 59.5, 47.4 61.2 C45.8 62.2, 44.3 62.4, 43.4 61.8 Z" fill="rgba(255,255,255,0.88)" />
+                  <path d="M43 64 C39.8 62.8, 35.8 65.6, 36.2 70.3 C36.6 74.9, 40.1 78.0, 43 76.9 C45.9 78.0, 49.4 74.9, 49.8 70.3 C50.2 65.6, 46.2 62.8, 43 64 Z" fill="url(#crystalRuby)" stroke="rgba(255,255,255,0.52)" stroke-width="0.75" />
+                  <ellipse cx="40.1" cy="68.2" rx="1.8" ry="3.0" transform="rotate(-22 40.1 68.2)" fill="rgba(255,255,255,0.78)" />
+                </g>
+
+                <!-- Slot 1: Upper-Center Ruby -->
+                <g class="tree-bud-dot" data-bud="1">
+                  <circle cx="68" cy="45" r="3.8" fill="#FFFFFF" opacity="0.88" />
+                </g>
+                <g class="tree-apple-slot" data-slot="1" data-variant="ruby" data-cx="68" data-cy="46">
+                  <path d="M68.4 36.8 C69.5 34.8, 71.8 34.5, 72.4 36.2 C70.8 37.2, 69.3 37.4, 68.4 36.8 Z" fill="rgba(255,255,255,0.88)" />
+                  <path d="M68 39 C64.8 37.8, 60.8 40.6, 61.2 45.3 C61.6 49.9, 65.1 53.0, 68 51.9 C70.9 53.0, 74.4 49.9, 74.8 45.3 C75.2 40.6, 71.2 37.8, 68 39 Z" fill="url(#crystalRuby)" stroke="rgba(255,255,255,0.56)" stroke-width="0.75" />
+                  <ellipse cx="65.1" cy="43.2" rx="1.8" ry="3.0" transform="rotate(-22 65.1 43.2)" fill="rgba(255,255,255,0.82)" />
+                </g>
+
+                <!-- Slot 2: Lower-Center Pearl Silver -->
+                <g class="tree-bud-dot" data-bud="2">
+                  <circle cx="67" cy="77" r="3.8" fill="#FFFFFF" opacity="0.88" />
+                </g>
+                <g class="tree-apple-slot" data-slot="2" data-variant="silver" data-cx="67" data-cy="78">
+                  <path d="M67.4 68.8 C68.5 66.8, 70.8 66.5, 71.4 68.2 C69.8 69.2, 68.3 69.4, 67.4 68.8 Z" fill="rgba(255,255,255,0.94)" />
+                  <path d="M67 71 C63.8 69.8, 59.8 72.6, 60.2 77.3 C60.6 81.9, 64.1 85.0, 67 83.9 C69.9 85.0, 73.4 81.9, 73.8 77.3 C74.2 72.6, 70.2 69.8, 67 71 Z" fill="url(#crystalSilver)" stroke="rgba(255,255,255,0.78)" stroke-width="0.8" />
+                  <ellipse cx="64.1" cy="75.2" rx="1.8" ry="3.0" transform="rotate(-22 64.1 75.2)" fill="rgba(255,255,255,0.92)" />
+                </g>
+
+                <!-- Slot 3: Mid-Right Ruby -->
+                <g class="tree-bud-dot" data-bud="3">
+                  <circle cx="92" cy="63" r="3.8" fill="#FFFFFF" opacity="0.88" />
+                </g>
+                <g class="tree-apple-slot" data-slot="3" data-variant="ruby" data-cx="92" data-cy="64">
+                  <path d="M92.4 54.8 C93.5 52.8, 95.8 52.5, 96.4 54.2 C94.8 55.2, 93.3 55.4, 92.4 54.8 Z" fill="rgba(255,255,255,0.88)" />
+                  <path d="M92 57 C88.8 55.8, 84.8 58.6, 85.2 63.3 C85.6 67.9, 89.1 71.0, 92 69.9 C94.9 71.0, 98.4 67.9, 98.8 63.3 C99.2 58.6, 95.2 55.8, 92 57 Z" fill="url(#crystalRuby)" stroke="rgba(255,255,255,0.52)" stroke-width="0.75" />
+                  <ellipse cx="89.1" cy="61.2" rx="1.8" ry="3.0" transform="rotate(-22 89.1 61.2)" fill="rgba(255,255,255,0.78)" />
+                </g>
+
+                <!-- Slot 4: Upper-Left Jade -->
+                <g class="tree-bud-dot" data-bud="4">
+                  <circle cx="48" cy="50" r="3.5" fill="#FFFFFF" opacity="0.88" />
+                </g>
+                <g class="tree-apple-slot" data-slot="4" data-variant="jade" data-cx="48" data-cy="51">
+                  <path d="M48.4 42.6 C49.4 40.8, 51.4 40.5, 52.0 42.0 C50.5 42.9, 49.2 43.1, 48.4 42.6 Z" fill="rgba(255,255,255,0.88)" />
+                  <path d="M48 44.6 C45.1 43.5, 41.5 46.1, 41.9 50.3 C42.2 54.5, 45.4 57.3, 48 56.3 C50.6 57.3, 53.8 54.5, 54.1 50.3 C54.5 46.1, 50.9 43.5, 48 44.6 Z" fill="url(#crystalJade)" stroke="rgba(255,255,255,0.62)" stroke-width="0.75" />
+                  <ellipse cx="45.4" cy="48.5" rx="1.6" ry="2.7" transform="rotate(-22 45.4 48.5)" fill="rgba(255,255,255,0.82)" />
+                </g>
+
+                <!-- Slot 5: Lower-Right Ruby -->
+                <g class="tree-bud-dot" data-bud="5">
+                  <circle cx="91" cy="83" r="3.5" fill="#FFFFFF" opacity="0.88" />
+                </g>
+                <g class="tree-apple-slot" data-slot="5" data-variant="ruby" data-cx="91" data-cy="84">
+                  <path d="M91.4 75.6 C92.4 73.8, 94.4 73.5, 95.0 75.0 C93.5 75.9, 92.2 76.1, 91.4 75.6 Z" fill="rgba(255,255,255,0.88)" />
+                  <path d="M91 77.6 C88.1 76.5, 84.5 79.1, 84.9 83.3 C85.2 87.5, 88.4 90.3, 91 89.3 C93.6 90.3, 96.8 87.5, 97.1 83.3 C97.5 79.1, 93.9 76.5, 91 77.6 Z" fill="url(#crystalRuby)" stroke="rgba(255,255,255,0.52)" stroke-width="0.75" />
+                  <ellipse cx="88.4" cy="81.5" rx="1.6" ry="2.7" transform="rotate(-22 88.4 81.5)" fill="rgba(255,255,255,0.78)" />
+                </g>
+              </g>
+            </svg>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Quiet Cupertino Footer -->
+    <footer class="stage-footer">
+      <div class="footer-left">
+        <span id="appleCounterText">轻点右侧苹果树掉落苹果，也可拖动进度条上的苹果轻弹</span>
+        <button type="button" class="liquid-pill harvest-pill" id="harvestBtn" hidden>收起苹果</button>
+      </div>
+      <span class="footer-right">目标时刻 23:59:00</span>
+    </footer>
+  </main>
+
+  <script>
+    (function () {
+      'use strict';
+
+      /* =========================================================
+         1. DOM References & System Preferences
+      ========================================================= */
+      const rootEl = document.documentElement;
+      const studioCanvas = document.getElementById('studioBackdrop');
+      const studioCtx = studioCanvas.getContext('2d');
+
+      const themeDarkBtn = document.getElementById('themeDarkBtn');
+      const themeLightBtn = document.getElementById('themeLightBtn');
+      const soundToggleBtn = document.getElementById('soundToggleBtn');
+      const soundOnSvg = document.getElementById('soundOnSvg');
+      const soundOffSvg = document.getElementById('soundOffSvg');
+
+      const dateMetaEl = document.getElementById('dateMeta');
+      const clockCaptionEl = document.getElementById('clockCaption');
+      const progressPercentEl = document.getElementById('progressPercent');
+      const liveClockInlineEl = document.getElementById('liveClockInline');
+      const progressTrackEl = document.getElementById('progressTrack');
+      const progressFillEl = document.getElementById('progressFill');
+      const fillParticlesCanvas = document.getElementById('fillParticlesCanvas');
+      const fillParticlesCtx = fillParticlesCanvas.getContext('2d');
+      const capsuleRipplesEl = document.getElementById('capsuleRipples');
+      const capsuleSheenEl = document.getElementById('capsuleSheen');
+      const capsuleWrapEl = document.getElementById('capsuleWrap');
+
+      const orchardStageEl = document.getElementById('orchardStage');
+      const physicsCanvas = document.getElementById('physicsCanvas');
+      const ctx = physicsCanvas.getContext('2d');
+
+      const appleTreeBtn = document.getElementById('appleTreeBtn');
+      const treeSvg = document.getElementById('treeSvg');
+      const treeCanopy = document.getElementById('treeCanopy');
+      const appleCounterTextEl = document.getElementById('appleCounterText');
+      const harvestBtnEl = document.getElementById('harvestBtn');
+      const lgBarDispImg = document.getElementById('lgBarDispImg');
+
+      const digitEls = {
+        h1: document.getElementById('h1'),
+        h2: document.getElementById('h2'),
+        m1: document.getElementById('m1'),
+        m2: document.getElementById('m2'),
+        s1: document.getElementById('s1'),
+        s2: document.getElementById('s2')
+      };
+      const colon1El = document.getElementById('colon1');
+      const colon2El = document.getElementById('colon2');
+
+      const reducedMotionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+      let prefersReducedMotion = reducedMotionQuery.matches;
+      reducedMotionQuery.addEventListener('change', (e) => {
+        prefersReducedMotion = e.matches;
+      });
+
+      let soundEnabled = true;
+      let totalDropped = 0;
+      let hasInteracted = false;
+      let currentProgressRatio = 0;
+      let lastSecondVal = -1;
+
+      /* =========================================================
+         2. Procedural Optical Convex-Bevel Displacement Map
+            (Real Apple Liquid Glass Rim Refraction for Chromium)
+      ========================================================= */
+      function buildLiquidGlassDisplacementMap() {
+        // Feature-check Chromium backdrop-filter SVG support cleanly
+        const isChromium = Boolean(window.chrome) && !/Firefox/.test(navigator.userAgent);
+        if (!isChromium || !lgBarDispImg) return;
+
+        const w = 256;
+        const h = 48;
+        const off = document.createElement('canvas');
+        off.width = w;
+        off.height = h;
+        const octx = off.getContext('2d');
+        const img = octx.createImageData(w, h);
+        const data = img.data;
+
+        const r = h * 0.5;
+        const bezel = 12; // Optical curved rim thickness in map px
+
+        for (let y = 0; y < h; y++) {
+          for (let x = 0; x < w; x++) {
+            // Capsule SDF distance from rounded capsule boundary
+            const cx = Math.max(r, Math.min(w - r, x));
+            const cy = r;
+            const dx = x - cx;
+            const dy = y - cy;
+            const distFromSpine = Math.sqrt(dx * dx + dy * dy);
+            const distInside = r - distFromSpine;
+
+            let nx = 0;
+            let ny = 0;
+            if (distInside > 0 && distInside < bezel) {
+              // Snell's-law-inspired convex rim refraction normal
+              const t = 1 - distInside / bezel; // 0 at flat core -> 1 at glass edge
+              const curve = Math.pow(t, 1.85);
+              const invLen = distFromSpine > 0.001 ? 1 / distFromSpine : 0;
+              nx = dx * invLen * curve;
+              ny = dy * invLen * curve;
+            }
+
+            const idx = (y * w + x) * 4;
+            data[idx]     = Math.round(128 + nx * 120); // R -> X displacement
+            data[idx + 1] = Math.round(128 + ny * 120); // G -> Y displacement
+            data[idx + 2] = 128;
+            data[idx + 3] = 255;
+          }
+        }
+        octx.putImageData(img, 0, 0);
+        const dataUrl = off.toDataURL('image/png');
+        lgBarDispImg.setAttribute('href', dataUrl);
+        lgBarDispImg.setAttributeNS('http://www.w3.org/1999/xlink', 'xlink:href', dataUrl);
+        rootEl.classList.add('has-lens');
+      }
+      buildLiquidGlassDisplacementMap();
+
+      /* =========================================================
+         3. Architectural Apple Studio Optical Horizon Canvas
+            (Sharp Curved Glass Light Ribbons Behind UI)
+      ========================================================= */
+      let studioW = 0;
+      let studioH = 0;
+
+      function resizeStudio() {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        studioW = window.innerWidth;
+        studioH = window.innerHeight;
+        studioCanvas.width = Math.max(1, Math.round(studioW * dpr));
+        studioCanvas.height = Math.max(1, Math.round(studioH * dpr));
+        studioCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+
+      function renderStudioBackdrop(tSec) {
+        const isDark = rootEl.getAttribute('data-theme') !== 'light';
+        const phase = prefersReducedMotion ? 0 : tSec * 0.22;
+
+        // Clean Apple studio base
+        studioCtx.fillStyle = isDark ? '#000000' : '#f5f5f7';
+        studioCtx.fillRect(0, 0, studioW, studioH);
+
+        // Soft studio top softbox vignette (Apple hardware keynote lighting)
+        const topGlow = studioCtx.createRadialGradient(
+          studioW * 0.5, studioH * 0.14, 10,
+          studioW * 0.5, studioH * 0.22, Math.max(studioW, studioH) * 0.72
+        );
+        if (isDark) {
+          topGlow.addColorStop(0, 'rgba(34, 62, 118, 0.26)');
+          topGlow.addColorStop(0.45, 'rgba(14, 24, 48, 0.14)');
+          topGlow.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        } else {
+          topGlow.addColorStop(0, 'rgba(255, 255, 255, 0.95)');
+          topGlow.addColorStop(0.55, 'rgba(232, 237, 246, 0.45)');
+          topGlow.addColorStop(1, 'rgba(245, 245, 247, 0)');
+        }
+        studioCtx.fillStyle = topGlow;
+        studioCtx.fillRect(0, 0, studioW, studioH);
+
+        // Precision Curved Optical Glass Ribbons behind lower-mid horizon
+        // (Positioned so they glide behind the Liquid Glass progress capsule and visibly refract!)
+        const ribbonY = studioH * 0.64;
+        const ribbons = isDark
+          ? [
+              { amp: 24, width: 1.4, dy: -28, c1: 'rgba(100,210,255,0)', c2: 'rgba(110,205,255,0.34)', c3: 'rgba(191,90,242,0.22)', c4: 'rgba(100,210,255,0)' },
+              { amp: 32, width: 2.2, dy: 0,   c1: 'rgba(255,255,255,0)', c2: 'rgba(255,255,255,0.24)', c3: 'rgba(41,151,255,0.42)', c4: 'rgba(255,255,255,0)' },
+              { amp: 20, width: 1.1, dy: 24,  c1: 'rgba(48,209,88,0)',   c2: 'rgba(41,151,255,0.22)',  c3: 'rgba(90,200,250,0.24)', c4: 'rgba(48,209,88,0)' }
+            ]
+          : [
+              { amp: 22, width: 1.5, dy: -26, c1: 'rgba(0,113,227,0)',   c2: 'rgba(0,113,227,0.16)',   c3: 'rgba(90,200,250,0.22)', c4: 'rgba(0,113,227,0)' },
+              { amp: 30, width: 2.2, dy: 2,   c1: 'rgba(29,29,31,0)',    c2: 'rgba(29,29,31,0.10)',    c3: 'rgba(0,113,227,0.20)',  c4: 'rgba(29,29,31,0)' },
+              { amp: 18, width: 1.2, dy: 24,  c1: 'rgba(0,113,227,0)',   c2: 'rgba(90,200,250,0.16)',  c3: 'rgba(29,29,31,0.08)',   c4: 'rgba(0,113,227,0)' }
+            ];
+
+        // Soft diffused caustic band behind the ribbons
+        const bandGrad = studioCtx.createRadialGradient(
+          studioW * (0.48 + Math.sin(phase) * 0.05),
+          ribbonY,
+          20,
+          studioW * 0.5,
+          ribbonY,
+          studioW * 0.46
+        );
+        if (isDark) {
+          bandGrad.addColorStop(0, 'rgba(41, 151, 255, 0.16)');
+          bandGrad.addColorStop(0.5, 'rgba(90, 200, 250, 0.06)');
+          bandGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        } else {
+          bandGrad.addColorStop(0, 'rgba(0, 113, 227, 0.08)');
+          bandGrad.addColorStop(0.55, 'rgba(100, 210, 255, 0.04)');
+          bandGrad.addColorStop(1, 'rgba(245, 245, 247, 0)');
+        }
+        studioCtx.fillStyle = bandGrad;
+        studioCtx.fillRect(0, 0, studioW, studioH);
+
+        for (let rIdx = 0; rIdx < ribbons.length; rIdx++) {
+          const rb = ribbons[rIdx];
+          const strokeGrad = studioCtx.createLinearGradient(0, ribbonY, studioW, ribbonY);
+          strokeGrad.addColorStop(0.04, rb.c1);
+          strokeGrad.addColorStop(0.36, rb.c2);
+          strokeGrad.addColorStop(0.68, rb.c3);
+          strokeGrad.addColorStop(0.96, rb.c4);
+
+          studioCtx.save();
+          studioCtx.strokeStyle = strokeGrad;
+          studioCtx.lineWidth = rb.width;
+          studioCtx.beginPath();
+          const steps = 48;
+          for (let i = 0; i <= steps; i++) {
+            const u = i / steps;
+            const x = u * studioW;
+            const wave =
+              Math.sin(u * Math.PI * 2.1 + phase + rIdx * 1.1) * rb.amp +
+              Math.cos(u * Math.PI * 1.3 - phase * 0.7 + rIdx) * (rb.amp * 0.42);
+            const y = ribbonY + rb.dy + wave;
+            if (i === 0) studioCtx.moveTo(x, y);
+            else studioCtx.lineTo(x, y);
+          }
+          studioCtx.stroke();
+          studioCtx.restore();
+        }
+      }
+
+      /* =========================================================
+         4. Theme Switching & Apple Instant Press Tactility
+      ========================================================= */
+      function setTheme(mode) {
+        const isLight = mode === 'light';
+        rootEl.setAttribute('data-theme', isLight ? 'light' : 'dark');
+        themeDarkBtn.setAttribute('aria-pressed', String(!isLight));
+        themeLightBtn.setAttribute('aria-pressed', String(isLight));
+        try {
+          localStorage.setItem('apple-inc-countdown-theme', mode);
+        } catch (_) {}
+      }
+
+      try {
+        const saved = localStorage.getItem('apple-inc-countdown-theme');
+        if (saved === 'light' || saved === 'dark') setTheme(saved);
+      } catch (_) {}
+
+      themeDarkBtn.addEventListener('click', () => setTheme('dark'));
+      themeLightBtn.addEventListener('click', () => setTheme('light'));
+
+      // Apple Fluid Interfaces Rule: respond instantly on pointerdown!
+      function bindInstantPress(el) {
+        el.addEventListener('pointerdown', () => el.classList.add('is-pressed'));
+        const release = () => el.classList.remove('is-pressed');
+        el.addEventListener('pointerup', release);
+        el.addEventListener('pointercancel', release);
+        el.addEventListener('pointerleave', release);
+      }
+      bindInstantPress(soundToggleBtn);
+      bindInstantPress(appleTreeBtn);
+      bindInstantPress(harvestBtnEl);
+
+      // Pointer sheen & hover grab cursor along the Liquid Glass progress capsule
+      orchardStageEl.addEventListener('pointermove', (e) => {
+        if (!prefersReducedMotion) {
+          const rect = progressTrackEl.getBoundingClientRect();
+          if (rect.width > 0) {
+            const xPct = Math.max(0, Math.min(100, ((e.clientX - rect.left) / rect.width) * 100));
+            capsuleSheenEl.style.setProperty('--bx', xPct.toFixed(1) + '%');
+          }
+        }
+        if (!draggedBody && !e.target.closest('#appleTreeBtn')) {
+          const stageRect = orchardStageEl.getBoundingClientRect();
+          const px = e.clientX - stageRect.left;
+          const py = e.clientY - stageRect.top;
+          orchardStageEl.classList.toggle('can-grab', Boolean(findBodyAtPoint(px, py)));
+        } else if (e.target.closest('#appleTreeBtn')) {
+          orchardStageEl.classList.remove('can-grab');
+        }
+      });
+
+      orchardStageEl.addEventListener('pointerleave', () => {
+        if (!draggedBody) orchardStageEl.classList.remove('can-grab');
+      });
+
+      orchardStageEl.addEventListener('selectstart', (e) => {
+        e.preventDefault();
+      });
+
+      /* =========================================================
+         5. Refined Apple Crystal Sound Synthesis (Web Audio API)
+      ========================================================= */
+      let audioCtx = null;
+      const CRYSTAL_NOTES = [587.33, 659.25, 783.99, 880.0, 1046.5, 1174.66];
+
+      function getAudio() {
+        if (!soundEnabled) return null;
+        if (!audioCtx) {
+          const Ctor = window.AudioContext || window.webkitAudioContext;
+          if (!Ctor) return null;
+          audioCtx = new Ctor();
+        }
+        if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+        return audioCtx;
+      }
+
+      function playPluckTone() {
+        const ac = getAudio();
+        if (!ac) return;
+        const now = ac.currentTime;
+        const osc = ac.createOscillator();
+        const gain = ac.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(392, now);
+        osc.frequency.exponentialRampToValueAtTime(587.33, now + 0.055);
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.linearRampToValueAtTime(0.055, now + 0.008);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.095);
+        osc.connect(gain).connect(ac.destination);
+        osc.start(now);
+        osc.stop(now + 0.11);
+      }
+
+      function playCrystalTap(intensity) {
+        const ac = getAudio();
+        if (!ac) return;
+        const now = ac.currentTime;
+        const amp = Math.min(1, Math.max(0.15, intensity));
+        const baseFreq = CRYSTAL_NOTES[Math.floor(Math.random() * CRYSTAL_NOTES.length)];
+
+        // Pure glass harmonic ping (sine fundamental + subtle 2.75x crystal partial)
+        const osc1 = ac.createOscillator();
+        const osc2 = ac.createOscillator();
+        const g1 = ac.createGain();
+        const g2 = ac.createGain();
+
+        osc1.type = 'sine';
+        osc1.frequency.setValueAtTime(baseFreq, now);
+        osc2.type = 'sine';
+        osc2.frequency.setValueAtTime(baseFreq * 2.756, now);
+
+        g1.gain.setValueAtTime(0.0001, now);
+        g1.gain.linearRampToValueAtTime(0.052 * amp, now + 0.005);
+        g1.gain.exponentialRampToValueAtTime(0.0001, now + 0.24);
+
+        g2.gain.setValueAtTime(0.0001, now);
+        g2.gain.linearRampToValueAtTime(0.015 * amp, now + 0.003);
+        g2.gain.exponentialRampToValueAtTime(0.0001, now + 0.075);
+
+        osc1.connect(g1).connect(ac.destination);
+        osc2.connect(g2).connect(ac.destination);
+
+        osc1.start(now);
+        osc2.start(now);
+        osc1.stop(now + 0.26);
+        osc2.stop(now + 0.09);
+      }
+
+      function playSplitTone() {
+        const ac = getAudio();
+        if (!ac) return;
+        const now = ac.currentTime;
+        // Crisp glass-slice dual harmonic snap
+        [740.0, 1108.73].forEach((freq, i) => {
+          const osc = ac.createOscillator();
+          const gain = ac.createGain();
+          const t = now + i * 0.022;
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(freq, t);
+          osc.frequency.exponentialRampToValueAtTime(freq * 1.24, t + 0.055);
+          gain.gain.setValueAtTime(0.0001, t);
+          gain.gain.linearRampToValueAtTime(0.048, t + 0.005);
+          gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.12);
+          osc.connect(gain).connect(ac.destination);
+          osc.start(t);
+          osc.stop(t + 0.13);
+        });
+      }
+
+      function playClearChord() {
+        const ac = getAudio();
+        if (!ac) return;
+        const now = ac.currentTime;
+        [587.33, 880.0, 1174.66].forEach((freq, i) => {
+          const osc = ac.createOscillator();
+          const g = ac.createGain();
+          const t = now + i * 0.04;
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, t);
+          g.gain.setValueAtTime(0.0001, t);
+          g.gain.linearRampToValueAtTime(0.036, t + 0.008);
+          g.gain.exponentialRampToValueAtTime(0.0001, t + 0.19);
+          osc.connect(g).connect(ac.destination);
+          osc.start(t);
+          osc.stop(t + 0.21);
+        });
+      }
+
+      soundToggleBtn.addEventListener('click', () => {
+        soundEnabled = !soundEnabled;
+        soundToggleBtn.setAttribute('aria-pressed', String(soundEnabled));
+        soundOnSvg.hidden = !soundEnabled;
+        soundOffSvg.hidden = soundEnabled;
+        if (soundEnabled) playPluckTone();
+      });
+
+      /* =========================================================
+         6. Precision Countdown to Today 23:59:00
+      ========================================================= */
+      const WEEKDAYS = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'];
+
+      function pad2(n) {
+        return n < 10 ? '0' + n : String(n);
+      }
+
+      function setDigit(el, nextChar) {
+        if (el.textContent === nextChar) return;
+        el.textContent = nextChar;
+        if (!prefersReducedMotion) {
+          el.classList.remove('tick');
+          void el.offsetWidth;
+          el.classList.add('tick');
+        }
+      }
+
+      function updateCountdown() {
+        const now = new Date();
+        const year = now.getFullYear();
+        const month = now.getMonth();
+        const day = now.getDate();
+
+        const startOfDay = new Date(year, month, day, 0, 0, 0, 0);
+        const target = new Date(year, month, day, 23, 59, 0, 0);
+
+        const totalDayMs = target.getTime() - startOfDay.getTime();
+        const elapsedMs = Math.max(0, now.getTime() - startOfDay.getTime());
+        const remainingMs = Math.max(0, target.getTime() - now.getTime());
+
+        dateMetaEl.textContent = `${year}年${month + 1}月${day}日 ${WEEKDAYS[now.getDay()]}`;
+
+        const totalSec = Math.ceil(remainingMs / 1000);
+        const hrs = Math.floor(totalSec / 3600);
+        const mins = Math.floor((totalSec % 3600) / 60);
+        const secs = totalSec % 60;
+
+        const hStr = pad2(hrs);
+        const mStr = pad2(mins);
+        const sStr = pad2(secs);
+
+        setDigit(digitEls.h1, hStr[0]);
+        setDigit(digitEls.h2, hStr[1]);
+        setDigit(digitEls.m1, mStr[0]);
+        setDigit(digitEls.m2, mStr[1]);
+        setDigit(digitEls.s1, sStr[0]);
+        setDigit(digitEls.s2, sStr[1]);
+
+        const secNow = now.getSeconds();
+        if (secNow !== lastSecondVal) {
+          lastSecondVal = secNow;
+          const dim = remainingMs > 0 && (secNow % 2 === 1);
+          colon1El.classList.toggle('dim', dim);
+          colon2El.classList.toggle('dim', dim);
+        }
+
+        liveClockInlineEl.textContent = `当前 ${pad2(now.getHours())}:${pad2(now.getMinutes())}:${pad2(now.getSeconds())}`;
+
+        const ratio = Math.min(1, Math.max(0, elapsedMs / totalDayMs));
+        currentProgressRatio = ratio;
+        const pct = ratio * 100;
+
+        progressFillEl.style.width = `${pct.toFixed(3)}%`;
+        progressFillEl.classList.toggle('final-hour', remainingMs > 0 && remainingMs <= 3600 * 1000);
+        progressPercentEl.textContent = `${pct.toFixed(1)}%`;
+        progressTrackEl.setAttribute('aria-valuenow', pct.toFixed(1));
+
+        if (remainingMs <= 0) {
+          clockCaptionEl.textContent = '今日 23:59 已到达，晚安';
+        } else if (hrs === 0 && mins < 10) {
+          clockCaptionEl.textContent = `距离今日结束还剩 ${mins > 0 ? mins + ' 分 ' : ''}${secs} 秒`;
+        } else if (hrs === 0) {
+          clockCaptionEl.textContent = `今日还剩 ${mins} 分钟 · 已走过 ${pct.toFixed(1)}%`;
+        } else {
+          clockCaptionEl.textContent = `距离今日结束还剩 ${hrs} 小时 ${mins} 分钟 · 已走过 ${pct.toFixed(1)}%`;
+        }
+      }
+
+      /* =========================================================
+         7. Interruptible Springs + Crystal Tree Slots
+      ========================================================= */
+      const slotNodes = Array.from(document.querySelectorAll('.tree-apple-slot')).map((el) => ({
+        el,
+        budEl: document.querySelector(`[data-bud="${el.dataset.slot}"]`),
+        variant: el.dataset.variant || 'ruby',
+        cx: Number(el.dataset.cx),
+        cy: Number(el.dataset.cy),
+        available: true,
+        regrowTimer: null
+      }));
+
+      // Interruptible spring state (animates from live presentation values!)
+      const canopySpring = { angle: 0, vAngle: 0, squash: 0, vSquash: 0 };
+      const barSpring = { y: 0, vy: 0 };
+
+      function impulseTree(dir) {
+        canopySpring.vAngle += (dir || -1) * 135;
+        canopySpring.vSquash += 1.45;
+      }
+
+      function impulseBar(strength) {
+        barSpring.vy += Math.min(54, 24 + strength * 28);
+      }
+
+      function spawnCausticRipple(stageX, onFilled) {
+        const stageRect = orchardStageEl.getBoundingClientRect();
+        const trackRect = progressTrackEl.getBoundingClientRect();
+        const localX = stageX - (trackRect.left - stageRect.left);
+        if (localX < 0 || localX > trackRect.width) return;
+
+        const pulse = document.createElement('span');
+        pulse.className = 'caustic-pulse';
+        pulse.style.left = `${localX}px`;
+        const col = onFilled ? 'var(--ripple-fill)' : 'var(--ripple-empty)';
+        pulse.style.background = `radial-gradient(circle, ${col} 0%, transparent 72%)`;
+        capsuleRipplesEl.appendChild(pulse);
+        window.setTimeout(() => pulse.remove(), 600);
+      }
+
+      /* =========================================================
+         7.5 Leftward-Flowing Luminous Particles in Progress Fill
+      ========================================================= */
+      let fillCanvasW = 0;
+      let fillCanvasH = 0;
+      const fillParticles = [];
+
+      function createFillParticle(width, height, spawnAtRight) {
+        const size = 1.2 + Math.random() * 2.3; // 1.2px - 3.5px varied luminous stars
+        const depth = (size - 1.2) / 2.3; // 0..1
+        // Gentle horizontal clustering when seeding initially
+        let x;
+        if (spawnAtRight) {
+          x = Math.max(4, width - 8 - Math.random() * 14);
+        } else {
+          const clusters = [0.18, 0.39, 0.58, 0.77, 0.91];
+          const center = clusters[Math.floor(Math.random() * clusters.length)];
+          const jitter = (Math.random() - 0.5) * 0.22;
+          const norm = Math.max(0.04, Math.min(0.96, center + jitter));
+          x = norm * Math.max(20, width - 10);
+        }
+        const yBias = 0.5 + (Math.random() - 0.5) * 0.64;
+        const palette = [
+          [255, 255, 255],
+          [224, 248, 255],
+          [198, 238, 255]
+        ];
+        const rgb = palette[Math.floor(Math.random() * palette.length)];
+        return {
+          x,
+          baseY: Math.max(3, Math.min(height - 3, yBias * height)),
+          size,
+          speed: 20 + depth * 32 + Math.random() * 14, // strictly leftward (right -> left)
+          driftAmp: 1.0 + Math.random() * 2.4,
+          driftFreq: 0.9 + Math.random() * 1.4,
+          phase: Math.random() * Math.PI * 2,
+          twinkleSpeed: 2.0 + Math.random() * 3.2,
+          twinklePhase: Math.random() * Math.PI * 2,
+          isStar: size >= 2.35,
+          rgb
+        };
+      }
+
+      function syncFillParticlesCanvas() {
+        const w = Math.max(1, progressFillEl.clientWidth);
+        const h = Math.max(1, progressFillEl.clientHeight);
+        if (Math.abs(w - fillCanvasW) >= 1 || Math.abs(h - fillCanvasH) >= 1) {
+          const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+          const prevW = fillCanvasW;
+          fillCanvasW = w;
+          fillCanvasH = h;
+          fillParticlesCanvas.width = Math.max(1, Math.round(w * dpr));
+          fillParticlesCanvas.height = Math.max(1, Math.round(h * dpr));
+          fillParticlesCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+          const targetCount = Math.max(24, Math.min(54, Math.round(w / 9.5)));
+          if (fillParticles.length === 0) {
+            for (let i = 0; i < targetCount; i++) {
+              fillParticles.push(createFillParticle(w, h, false));
+            }
+          } else {
+            if (prevW > 0) {
+              const ratioX = w / prevW;
+              for (const p of fillParticles) {
+                p.x = Math.min(w - 6, Math.max(2, p.x * ratioX));
+                p.baseY = Math.max(3, Math.min(h - 3, p.baseY));
+              }
+            }
+            while (fillParticles.length < targetCount) {
+              fillParticles.push(createFillParticle(w, h, false));
+            }
+            if (fillParticles.length > targetCount) {
+              fillParticles.length = targetCount;
+            }
+          }
+        }
+      }
+
+      function renderFillParticles(dt, tSec) {
+        syncFillParticlesCanvas();
+        if (fillCanvasW < 10 || fillCanvasH < 6) return;
+
+        const pctx = fillParticlesCtx;
+        pctx.clearRect(0, 0, fillCanvasW, fillCanvasH);
+
+        const isDark = rootEl.getAttribute('data-theme') !== 'light';
+        const leftFadeSpan = Math.min(48, fillCanvasW * 0.24);
+        const rightOrbX = fillCanvasW - 10;
+
+        for (let i = 0; i < fillParticles.length; i++) {
+          const p = fillParticles[i];
+
+          if (!prefersReducedMotion) {
+            p.x -= p.speed * dt;
+            if (p.x < -6) {
+              const fresh = createFillParticle(fillCanvasW, fillCanvasH, true);
+              fillParticles[i] = fresh;
+              continue;
+            }
+          }
+
+          const y = prefersReducedMotion
+            ? p.baseY
+            : Math.max(2.5, Math.min(fillCanvasH - 2.5, p.baseY + Math.sin(tSec * p.driftFreq + p.phase) * p.driftAmp));
+
+          // Smooth fade-out near left edge & gentle bloom out of right meniscus orb
+          const leftFade = Math.max(0, Math.min(1, p.x / Math.max(12, leftFadeSpan)));
+          const rightFade = p.x > rightOrbX
+            ? Math.max(0.18, 1 - (p.x - rightOrbX) / 10)
+            : 1;
+          const twinkle = prefersReducedMotion
+            ? 0.82
+            : (0.52 + 0.48 * Math.sin(tSec * p.twinkleSpeed + p.twinklePhase));
+          const alpha = leftFade * rightFade * twinkle * (isDark ? 0.96 : 0.92);
+          if (alpha <= 0.02) continue;
+
+          const rad = p.size * 0.5;
+          const haloRad = rad * 3.1;
+          const [r, g, b] = p.rgb;
+
+          // Soft luminous glow halo
+          const glow = pctx.createRadialGradient(p.x, y, 0, p.x, y, haloRad);
+          glow.addColorStop(0, `rgba(${r}, ${g}, ${b}, ${(alpha * 0.92).toFixed(3)})`);
+          glow.addColorStop(0.45, `rgba(${r}, ${g}, ${b}, ${(alpha * 0.36).toFixed(3)})`);
+          glow.addColorStop(1, `rgba(${r}, ${g}, ${b}, 0)`);
+          pctx.fillStyle = glow;
+          pctx.beginPath();
+          pctx.arc(p.x, y, haloRad, 0, Math.PI * 2);
+          pctx.fill();
+
+          // Crisp luminous core dot
+          pctx.fillStyle = `rgba(255, 255, 255, ${Math.min(1, alpha * 1.08).toFixed(3)})`;
+          pctx.beginPath();
+          pctx.arc(p.x, y, rad, 0, Math.PI * 2);
+          pctx.fill();
+
+          // Subtle 4-point star sparkle on larger particles
+          if (p.isStar && alpha > 0.35) {
+            const arm = rad * 2.4;
+            pctx.strokeStyle = `rgba(255, 255, 255, ${(alpha * 0.55).toFixed(3)})`;
+            pctx.lineWidth = 0.7;
+            pctx.beginPath();
+            pctx.moveTo(p.x - arm, y);
+            pctx.lineTo(p.x + arm, y);
+            pctx.moveTo(p.x, y - arm * 0.85);
+            pctx.lineTo(p.x, y + arm * 0.85);
+            pctx.stroke();
+          }
+        }
+      }
+
+      /* =========================================================
+         8. 2D Crystal Apple & Half-Apple Physics + 1:1 Drag & Flick
+            (Emil Kowalski / Apple Fluid Interfaces Mechanics)
+      ========================================================= */
+      let stageW = 0;
+      let stageH = 0;
+      let barBounds = { left: 0, right: 300, top: 120, width: 300, height: 28 };
+
+      const apples = [];
+      const halves = [];
+      const prisms = [];
+      const MAX_APPLES = 45;
+      const MAX_HALVES = 150;
+      const SPLIT_DROP_PROB = 0.26;
+      const SPLIT_TAP_PROB = 0.30;
+
+      const CRYSTAL_PALETTES = {
+        ruby:   { hi: '#FFB1AC', mid: '#FF375F', deep: '#B8002E', rim: 'rgba(255,210,220,0.68)', caustic: 'rgba(255,55,95,0.42)' },
+        silver: { hi: '#FFFFFF', mid: '#D6ECFF', deep: '#7DA8DC', rim: 'rgba(255,255,255,0.90)', caustic: 'rgba(165,216,255,0.45)' },
+        jade:   { hi: '#E8FFD4', mid: '#38E068', deep: '#16873B', rim: 'rgba(220,255,232,0.75)', caustic: 'rgba(48,209,88,0.42)' }
+      };
+
+      // Dragging state for 1:1 Fluid Manipulation + Velocity Handoff (whole apples & halves)
+      let draggedBody = null;
+      let dragOffsetX = 0;
+      let dragOffsetY = 0;
+      let dragStartX = 0;
+      let dragStartY = 0;
+      let maxDragTravel = 0;
+      let pointerSamples = [];
+
+      function getActiveWholeCount() {
+        return apples.filter((a) => !a.fading && !a.harvesting).length;
+      }
+
+      function getActiveHalfCount() {
+        return halves.filter((h) => !h.harvesting).length;
+      }
+
+      function clampBodyToBarBounds(body) {
+        if (!body.harvesting && body !== draggedBody && body.y + body.r > barBounds.top + 2) {
+          body.y = barBounds.top - body.r + 1;
+        }
+        const minX = barBounds.left + body.r + 6;
+        const maxX = barBounds.right - body.r - 6;
+        if (body.x < minX) body.x = minX;
+        if (body.x > maxX) body.x = maxX;
+      }
+
+      function syncGeometry() {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+        const stageRect = orchardStageEl.getBoundingClientRect();
+        const trackRect = progressTrackEl.getBoundingClientRect();
+
+        stageW = stageRect.width;
+        stageH = stageRect.height;
+
+        const targetW = Math.max(1, Math.round(stageW * dpr));
+        const targetH = Math.max(1, Math.round(stageH * dpr));
+        if (physicsCanvas.width !== targetW || physicsCanvas.height !== targetH) {
+          physicsCanvas.width = targetW;
+          physicsCanvas.height = targetH;
+        }
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+        const prevTop = barBounds.top;
+        barBounds = {
+          left: trackRect.left - stageRect.left,
+          right: trackRect.right - stageRect.left,
+          top: trackRect.top - stageRect.top,
+          width: trackRect.width,
+          height: trackRect.height
+        };
+
+        if (prevTop && Math.abs(prevTop - barBounds.top) > 0.5) {
+          for (const a of apples) clampBodyToBarBounds(a);
+          for (const h of halves) clampBodyToBarBounds(h);
+        }
+        syncFillParticlesCanvas();
+      }
+
+      function getSvgPointInStage(svgX, svgY) {
+        const stageRect = orchardStageEl.getBoundingClientRect();
+        const svgRect = treeSvg.getBoundingClientRect();
+        return {
+          x: (svgRect.left - stageRect.left) + (svgX / 136) * svgRect.width,
+          y: (svgRect.top - stageRect.top) + (svgY / 160) * svgRect.height
+        };
+      }
+
+      function spawnPrismDewdrops(x, y, count, mode) {
+        for (let i = 0; i < count; i++) {
+          const isLeaf = mode === 'leaf';
+          const angle = isLeaf ? (Math.PI * 0.65 + Math.random() * 0.9) : (-Math.PI * (0.14 + Math.random() * 0.72));
+          const speed = isLeaf ? (24 + Math.random() * 44) : (48 + Math.random() * 76);
+          prisms.push({
+            x: x + (isLeaf ? (Math.random() - 0.5) * 32 : 0),
+            y: y + (isLeaf ? (Math.random() - 0.5) * 18 : -2),
+            vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed - (isLeaf ? 16 : 0),
+            rot: Math.random() * Math.PI * 2,
+            vRot: (Math.random() - 0.5) * 5,
+            phase: Math.random() * Math.PI * 2,
+            size: isLeaf ? (3.6 + Math.random() * 3.2) : (1.6 + Math.random() * 1.6),
+            isLeaf,
+            color: isLeaf
+              ? (i % 2 === 0 ? 'rgba(128,245,168,0.82)' : 'rgba(255,255,255,0.75)')
+              : (i % 2 === 0 ? 'rgba(125,211,252,0.92)' : 'rgba(255,255,255,0.92)'),
+            life: 0,
+            maxLife: isLeaf ? (1.15 + Math.random() * 0.6) : (0.36 + Math.random() * 0.22)
+          });
+        }
+      }
+
+      function updateCounterUI() {
+        const activeWhole = getActiveWholeCount();
+        const activeHalves = getActiveHalfCount();
+        const hasAnyOnBar = activeWhole > 0 || activeHalves > 0;
+
+        if (!hasInteracted && totalDropped === 0 && !hasAnyOnBar) {
+          appleCounterTextEl.textContent = '轻点右侧苹果树掉落苹果，也可拖动进度条上的苹果轻弹';
+          harvestBtnEl.hidden = true;
+        } else {
+          appleCounterTextEl.textContent = `累计掉落 ${totalDropped} 颗苹果`;
+          harvestBtnEl.hidden = !hasAnyOnBar;
+        }
+      }
+
+      function createHalfApple(opts) {
+        return {
+          isHalf: true,
+          side: opts.side, // -1 left half, +1 right half
+          x: opts.x,
+          y: opts.y,
+          vx: opts.vx,
+          vy: opts.vy,
+          baseRadius: opts.baseRadius,
+          r: opts.baseRadius * 0.78,
+          rot: opts.rot,
+          vRot: opts.vRot,
+          scaleX: opts.scaleX || 1.06,
+          scaleY: opts.scaleY || 0.94,
+          variant: opts.variant || 'ruby',
+          seedCount: Math.random() < 0.58 ? 2 : 1,
+          bounces: 0,
+          landedOnce: Boolean(opts.landedOnce),
+          harvesting: false,
+          alpha: 1
+        };
+      }
+
+      function spawnSplitHalvesPair(x, y, baseVx, baseVy, baseRadius, variant, fromTap, baseRot) {
+        const spreadVx = fromTap ? (78 + Math.random() * 48) : (34 + Math.random() * 26);
+        const popVyLeft = fromTap ? -(215 + Math.random() * 60) : (baseVy - (18 + Math.random() * 24));
+        const popVyRight = fromTap ? -(210 + Math.random() * 60) : (baseVy - (10 + Math.random() * 22));
+        const offset = baseRadius * (fromTap ? 0.42 : 0.32);
+
+        halves.push(createHalfApple({
+          side: -1,
+          x: x - offset,
+          y: y - (fromTap ? 2 : 0),
+          vx: baseVx - spreadVx,
+          vy: popVyLeft,
+          baseRadius,
+          rot: (baseRot || 0) - (0.18 + Math.random() * 0.16),
+          vRot: -(3.6 + Math.random() * 2.4),
+          variant,
+          landedOnce: fromTap
+        }));
+
+        halves.push(createHalfApple({
+          side: 1,
+          x: x + offset,
+          y: y - (fromTap ? 2 : 0),
+          vx: baseVx + spreadVx,
+          vy: popVyRight,
+          baseRadius,
+          rot: (baseRot || 0) + (0.18 + Math.random() * 0.16),
+          vRot: +(3.6 + Math.random() * 2.4),
+          variant,
+          landedOnce: fromTap
+        }));
+      }
+
+      function dropCrystalApple() {
+        syncGeometry();
+        hasInteracted = true;
+        impulseTree(-1);
+
+        const available = slotNodes.filter((s) => s.available);
+        let spawnPt;
+        let variant = 'ruby';
+
+        if (available.length > 0) {
+          const slot = available[Math.floor(Math.random() * available.length)];
+          slot.available = false;
+          slot.el.classList.remove('regrowing');
+          slot.el.classList.add('picked');
+          variant = slot.variant;
+          spawnPt = getSvgPointInStage(slot.cx, slot.cy);
+
+          clearTimeout(slot.regrowTimer);
+          slot.regrowTimer = window.setTimeout(() => {
+            if (slot.budEl) slot.budEl.classList.add('blooming');
+            slot.regrowTimer = window.setTimeout(() => {
+              if (slot.budEl) slot.budEl.classList.remove('blooming');
+              slot.el.classList.remove('picked');
+              slot.el.classList.add('regrowing');
+              slot.available = true;
+            }, 460);
+          }, 1100);
+        } else {
+          spawnPt = getSvgPointInStage(42 + Math.random() * 52, 42 + Math.random() * 38);
+          const pool = ['ruby', 'ruby', 'ruby', 'silver', 'jade'];
+          variant = pool[Math.floor(Math.random() * pool.length)];
+        }
+
+        const isCompact = stageW < 420;
+        const radius = (isCompact ? 10.2 : 12.2) + (Math.random() - 0.5) * 1.2;
+        const safeMinX = barBounds.left + radius + 12;
+        const safeMaxX = barBounds.right - radius - 12;
+
+        // Spread apples gracefully across the full Liquid Glass progress bar
+        const u = Math.random();
+        const targetNorm = 0.10 + 0.84 * Math.pow(u, 0.78);
+        const targetX = safeMinX + (safeMaxX - safeMinX) * targetNorm;
+
+        const gravity = 1140;
+        const initialVy = -(100 + Math.random() * 72);
+        const dy = Math.max(24, (barBounds.top - radius) - spawnPt.y);
+        const flightTime = (-initialVy + Math.sqrt(initialVy * initialVy + 2 * gravity * dy)) / gravity;
+        const vx = (targetX - spawnPt.x) / Math.max(0.28, flightTime);
+
+        const activeHalvesCount = getActiveHalfCount();
+        const shouldSplit = activeHalvesCount + 2 <= MAX_HALVES && Math.random() < SPLIT_DROP_PROB;
+
+        if (shouldSplit) {
+          // Keep split pair landing margins well inside the progress bar so neither half overshoots
+          const splitMinX = Math.min(safeMaxX, safeMinX + 36);
+          const splitMaxX = Math.max(splitMinX, safeMaxX - 42);
+          const splitTargetX = Math.max(splitMinX, Math.min(splitMaxX, targetX));
+          const splitVx = (splitTargetX - spawnPt.x) / Math.max(0.28, flightTime);
+
+          // Split cleanly on launch into 2 half-apple pieces (does NOT increment totalDropped!)
+          playSplitTone();
+          spawnSplitHalvesPair(spawnPt.x, spawnPt.y, splitVx, initialVy, radius, variant, false, 0);
+          spawnPrismDewdrops(spawnPt.x, spawnPt.y, prefersReducedMotion ? 1 : 5, 'spark');
+          spawnPrismDewdrops(spawnPt.x, spawnPt.y, prefersReducedMotion ? 1 : 3, 'leaf');
+          updateCounterUI();
+          return;
+        }
+
+        playPluckTone();
+        apples.push({
+          isHalf: false,
+          x: spawnPt.x,
+          y: spawnPt.y,
+          vx,
+          vy: initialVy,
+          r: radius,
+          rot: (Math.random() - 0.5) * 0.35,
+          vRot: vx * 0.017,
+          scaleX: 1,
+          scaleY: 1,
+          variant,
+          bounces: 0,
+          landedOnce: false,
+          fading: false,
+          harvesting: false,
+          alpha: 1
+        });
+
+        totalDropped += 1;
+        spawnPrismDewdrops(spawnPt.x, spawnPt.y, prefersReducedMotion ? 1 : 4, 'leaf');
+
+        const active = apples.filter((a) => !a.fading && !a.harvesting);
+        if (active.length > MAX_APPLES) {
+          const oldest = active.find((a) => a !== draggedBody);
+          if (oldest) oldest.fading = true;
+        }
+        updateCounterUI();
+      }
+
+      appleTreeBtn.addEventListener('click', dropCrystalApple);
+
+      function findBodyAtPoint(px, py) {
+        // Check halves first (drawn above whole apples), then whole apples
+        for (let i = halves.length - 1; i >= 0; i--) {
+          const h = halves[i];
+          if (h.harvesting) continue;
+          const dx = px - h.x;
+          const dy = py - h.y;
+          if (dx * dx + dy * dy <= (h.r + 12) * (h.r + 12)) {
+            return h;
+          }
+        }
+        for (let i = apples.length - 1; i >= 0; i--) {
+          const a = apples[i];
+          if (a.fading || a.harvesting) continue;
+          const dx = px - a.x;
+          const dy = py - a.y;
+          if (dx * dx + dy * dy <= (a.r + 12) * (a.r + 12)) {
+            return a;
+          }
+        }
+        return null;
+      }
+
+      // 1:1 Pointer Drag + Momentum Velocity Handoff + Tap-to-Split on whole apples & halves!
+      orchardStageEl.addEventListener('pointerdown', (e) => {
+        if (e.target.closest('#appleTreeBtn')) return;
+        // Prevent accidental text selection anywhere in #orchardStage
+        e.preventDefault();
+        const sel = window.getSelection && window.getSelection();
+        if (sel && sel.rangeCount > 0) sel.removeAllRanges();
+
+        const rect = orchardStageEl.getBoundingClientRect();
+        const px = e.clientX - rect.left;
+        const py = e.clientY - rect.top;
+
+        const hit = findBodyAtPoint(px, py);
+        if (!hit) return;
+
+        draggedBody = hit;
+        dragOffsetX = px - hit.x;
+        dragOffsetY = py - hit.y;
+        dragStartX = px;
+        dragStartY = py;
+        maxDragTravel = 0;
+
+        hit.vx = 0;
+        hit.vy = 0;
+        hit.vRot = 0;
+        hit.scaleX = 1.10;
+        hit.scaleY = 1.10;
+
+        pointerSamples = [{ x: px, y: py, t: performance.now() }];
+        orchardStageEl.classList.add('is-dragging');
+        orchardStageEl.classList.remove('can-grab');
+        document.body.classList.add('is-dragging-apple');
+        try {
+          orchardStageEl.setPointerCapture(e.pointerId);
+        } catch (_) {}
+        playPluckTone();
+      });
+
+      orchardStageEl.addEventListener('pointermove', (e) => {
+        if (!draggedBody) return;
+        const rect = orchardStageEl.getBoundingClientRect();
+        const px = e.clientX - rect.left;
+        const py = e.clientY - rect.top;
+
+        const travel = Math.hypot(px - dragStartX, py - dragStartY);
+        if (travel > maxDragTravel) maxDragTravel = travel;
+
+        // 1:1 direct manipulation tracking
+        draggedBody.x = Math.max(barBounds.left + draggedBody.r, Math.min(barBounds.right - draggedBody.r, px - dragOffsetX));
+        draggedBody.y = Math.max(draggedBody.r + 4, Math.min(barBounds.top - draggedBody.r + 1, py - dragOffsetY));
+
+        const now = performance.now();
+        pointerSamples.push({ x: px, y: py, t: now });
+        while (pointerSamples.length > 6 && now - pointerSamples[0].t > 90) {
+          pointerSamples.shift();
+        }
+      });
+
+      function releaseDraggedBody(isCancel) {
+        if (!draggedBody) return;
+        const body = draggedBody;
+        const travel = maxDragTravel;
+        draggedBody = null;
+        maxDragTravel = 0;
+        orchardStageEl.classList.remove('is-dragging');
+        document.body.classList.remove('is-dragging-apple');
+
+        // Quick-click tap on a whole apple (pointer travel < 6px): random split into 2 halves!
+        if (!isCancel && !body.isHalf && travel < 6) {
+          const activeHalvesCount = getActiveHalfCount();
+          if (activeHalvesCount + 2 <= MAX_HALVES && Math.random() < SPLIT_TAP_PROB) {
+            const idx = apples.indexOf(body);
+            if (idx !== -1) apples.splice(idx, 1);
+
+            spawnSplitHalvesPair(body.x, body.y, 0, 0, body.r, body.variant, true, body.rot);
+            const fillEdgeX = barBounds.left + barBounds.width * currentProgressRatio;
+            spawnCausticRipple(body.x, body.x <= fillEdgeX);
+            spawnPrismDewdrops(body.x, body.y, prefersReducedMotion ? 2 : 8, 'spark');
+            playSplitTone();
+            pointerSamples = [];
+            updateCounterUI();
+            return;
+          }
+        }
+
+        // Compute real release velocity for Fluid Interface handoff
+        let vx = 0;
+        let vy = -150;
+        if (pointerSamples.length >= 2) {
+          const first = pointerSamples[0];
+          const last = pointerSamples[pointerSamples.length - 1];
+          const dtSec = Math.max(0.016, (last.t - first.t) / 1000);
+          const measuredVx = (last.x - first.x) / dtSec;
+          const measuredVy = (last.y - first.y) / dtSec;
+          if (Math.hypot(measuredVx, measuredVy) > 45 && travel >= 6) {
+            vx = Math.max(-780, Math.min(780, measuredVx * 0.82));
+            vy = Math.max(-620, Math.min(480, measuredVy * 0.82));
+          } else {
+            // Gentle tap without drag gives a playful upward hop
+            vx = (Math.random() - 0.5) * 110;
+            vy = -240;
+          }
+        } else {
+          vx = (Math.random() - 0.5) * 110;
+          vy = -240;
+        }
+        body.vx = vx;
+        body.vy = vy;
+        body.vRot = vx * (body.isHalf ? 0.028 : 0.02);
+        body.bounces = 0;
+        pointerSamples = [];
+      }
+
+      orchardStageEl.addEventListener('pointerup', () => releaseDraggedBody(false));
+      orchardStageEl.addEventListener('pointercancel', () => releaseDraggedBody(true));
+
+      harvestBtnEl.addEventListener('click', () => {
+        if (apples.length === 0 && halves.length === 0) return;
+        draggedBody = null;
+        orchardStageEl.classList.remove('is-dragging', 'can-grab');
+        document.body.classList.remove('is-dragging-apple');
+        playClearChord();
+        for (const a of apples) {
+          if (!a.harvesting) {
+            a.harvesting = true;
+            a.vy = -(165 + Math.random() * 120);
+            a.vx = (Math.random() - 0.5) * 65;
+          }
+        }
+        for (const h of halves) {
+          if (!h.harvesting) {
+            h.harvesting = true;
+            h.vy = -(185 + Math.random() * 130);
+            h.vx = (Math.random() - 0.5) * 85;
+          }
+        }
+        updateCounterUI();
+      });
+
+      // Read-only state inspector for QA verification
+      window.__orchardState = () => ({
+        wholeCount: getActiveWholeCount(),
+        halfCount: getActiveHalfCount(),
+        totalDropped,
+        maxApples: MAX_APPLES,
+        maxHalves: MAX_HALVES
+      });
+
+      /* =========================================================
+         9. Sculpted Liquid Glass Crystal Apple Canvas Renderer
+      ========================================================= */
+      function drawCrystalApple(a) {
+        const pal = CRYSTAL_PALETTES[a.variant] || CRYSTAL_PALETTES.ruby;
+        const r = a.r;
+        const isDark = rootEl.getAttribute('data-theme') !== 'light';
+
+        ctx.save();
+        ctx.globalAlpha = a.alpha;
+
+        // Optical caustic glow + contact shadow projected onto the Liquid Glass bar!
+        const distToBar = Math.max(0, barBounds.top - (a.y + r));
+        if (!a.harvesting && a.x >= barBounds.left && a.x <= barBounds.right && distToBar < 86) {
+          const proximity = Math.max(0.18, 1 - distToBar / 86);
+          ctx.save();
+          // Soft colored optical caustic refracted into top edge of the glass bar
+          const causticGrad = ctx.createRadialGradient(
+            a.x, barBounds.top + 4, 1,
+            a.x, barBounds.top + 4, r * 1.45 * proximity
+          );
+          causticGrad.addColorStop(0, pal.caustic);
+          causticGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+          ctx.fillStyle = causticGrad;
+          ctx.beginPath();
+          ctx.ellipse(a.x, barBounds.top + 4.5, r * 1.4 * proximity, r * 0.42 * proximity, 0, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Crisp contact shadow directly under base
+          ctx.fillStyle = isDark
+            ? `rgba(0, 0, 0, ${(0.52 * proximity * a.alpha).toFixed(3)})`
+            : `rgba(29, 29, 31, ${(0.18 * proximity * a.alpha).toFixed(3)})`;
+          ctx.beginPath();
+          ctx.ellipse(a.x, barBounds.top + 1.2, r * 0.72 * proximity, r * 0.18 * proximity, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+
+        ctx.translate(a.x, a.y);
+        ctx.rotate(a.rot);
+        ctx.scale(a.scaleX, a.scaleY);
+
+        // Minimalist tilted frosted glass leaf (iconic Apple silhouette feel!)
+        ctx.fillStyle = isDark ? 'rgba(255, 255, 255, 0.86)' : 'rgba(56, 217, 108, 0.92)';
+        ctx.beginPath();
+        ctx.moveTo(r * 0.04, -r * 0.86);
+        ctx.quadraticCurveTo(r * 0.36, -r * 1.32, r * 0.56, -r * 0.96);
+        ctx.quadraticCurveTo(r * 0.28, -r * 0.72, r * 0.04, -r * 0.86);
+        ctx.closePath();
+        ctx.fill();
+
+        // Sculpted twin-lobe cute glass apple body
+        const grad = ctx.createRadialGradient(-r * 0.32, -r * 0.34, r * 0.10, 0, r * 0.06, r * 1.18);
+        grad.addColorStop(0, pal.hi);
+        grad.addColorStop(0.46, pal.mid);
+        grad.addColorStop(0.88, pal.deep);
+        grad.addColorStop(1, pal.mid);
+
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.moveTo(0, -r * 0.72);
+        ctx.bezierCurveTo(-r * 0.54, -r * 1.04, -r * 1.08, -r * 0.44, -r * 0.95, r * 0.18);
+        ctx.bezierCurveTo(-r * 0.84, r * 0.84, -r * 0.32, r * 1.02, 0, r * 0.86);
+        ctx.bezierCurveTo(r * 0.32, r * 1.02, r * 0.84, r * 0.84, r * 0.95, r * 0.18);
+        ctx.bezierCurveTo(r * 1.08, -r * 0.44, r * 0.54, -r * 1.04, 0, -r * 0.72);
+        ctx.closePath();
+        ctx.fill();
+
+        // Fresnel Optical Rim Highlight
+        ctx.strokeStyle = pal.rim;
+        ctx.lineWidth = 1.0;
+        ctx.stroke();
+
+        // Curved Glass Specular Droplet Highlight
+        ctx.save();
+        ctx.translate(-r * 0.35, -r * 0.22);
+        ctx.rotate(-0.42);
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.78)';
+        ctx.beginPath();
+        ctx.ellipse(0, 0, r * 0.17, r * 0.31, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+
+        // Subtle Bottom Internal Reflection Arc (Liquid Glass Physics)
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.38)';
+        ctx.lineWidth = 1.05;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.arc(0, r * 0.10, r * 0.64, Math.PI * 0.24, Math.PI * 0.68);
+        ctx.stroke();
+
+        ctx.restore();
+      }
+
+      function drawCrystalHalfApple(h) {
+        const pal = CRYSTAL_PALETTES[h.variant] || CRYSTAL_PALETTES.ruby;
+        const r = h.r;
+        const R = r * 1.18; // Visually calibrated to fill collision radius r cleanly
+        const isDark = rootEl.getAttribute('data-theme') !== 'light';
+
+        ctx.save();
+        ctx.globalAlpha = h.alpha;
+
+        // Soft refracted optical caustic under-glow + contact shadow on the Liquid Glass bar
+        const distToBar = Math.max(0, barBounds.top - (h.y + r));
+        if (!h.harvesting && h.x >= barBounds.left && h.x <= barBounds.right && distToBar < 80) {
+          const proximity = Math.max(0.18, 1 - distToBar / 80);
+          ctx.save();
+          const causticGrad = ctx.createRadialGradient(
+            h.x, barBounds.top + 4, 1,
+            h.x, barBounds.top + 4, r * 1.48 * proximity
+          );
+          causticGrad.addColorStop(0, pal.caustic);
+          causticGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+          ctx.fillStyle = causticGrad;
+          ctx.beginPath();
+          ctx.ellipse(h.x, barBounds.top + 4.5, r * 1.42 * proximity, r * 0.42 * proximity, 0, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.fillStyle = isDark
+            ? `rgba(0, 0, 0, ${(0.48 * proximity * h.alpha).toFixed(3)})`
+            : `rgba(29, 29, 31, ${(0.17 * proximity * h.alpha).toFixed(3)})`;
+          ctx.beginPath();
+          ctx.ellipse(h.x, barBounds.top + 1.2, r * 0.72 * proximity, r * 0.18 * proximity, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+
+        ctx.translate(h.x, h.y);
+        ctx.rotate(h.rot);
+        ctx.scale(h.scaleX * h.side, h.scaleY);
+        // Shift visual center-of-mass to origin (0, 0) matching collision circle
+        ctx.translate(-0.18 * R, 0);
+
+        // Right half carries the cute tilted glass leaf; left half carries a subtle stem stub
+        if (h.side === 1) {
+          ctx.fillStyle = isDark ? 'rgba(255, 255, 255, 0.88)' : 'rgba(56, 217, 108, 0.94)';
+          ctx.beginPath();
+          ctx.moveTo(-0.24 * R, -0.84 * R);
+          ctx.quadraticCurveTo(0.08 * R, -1.26 * R, 0.30 * R, -0.94 * R);
+          ctx.quadraticCurveTo(0.02 * R, -0.70 * R, -0.24 * R, -0.84 * R);
+          ctx.closePath();
+          ctx.fill();
+        } else {
+          ctx.strokeStyle = isDark ? 'rgba(255, 255, 255, 0.72)' : 'rgba(110, 74, 48, 0.78)';
+          ctx.lineWidth = 1.3;
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(-0.28 * R, -0.76 * R);
+          ctx.quadraticCurveTo(-0.24 * R, -1.04 * R, -0.10 * R, -1.08 * R);
+          ctx.stroke();
+        }
+
+        // 1) Curved Glossy Liquid Glass Outer Skin Half-Lobe
+        const skinGrad = ctx.createRadialGradient(0.28 * R, -0.32 * R, 0.08 * R, 0.18 * R, 0.06 * R, 1.12 * R);
+        skinGrad.addColorStop(0, pal.hi);
+        skinGrad.addColorStop(0.46, pal.mid);
+        skinGrad.addColorStop(0.88, pal.deep);
+        skinGrad.addColorStop(1, pal.mid);
+
+        ctx.fillStyle = skinGrad;
+        ctx.beginPath();
+        ctx.moveTo(-0.34 * R, -0.78 * R);
+        ctx.bezierCurveTo(0.24 * R, -1.08 * R, 1.06 * R, -0.48 * R, 0.94 * R, 0.16 * R);
+        ctx.bezierCurveTo(0.82 * R, 0.80 * R, 0.24 * R, 1.04 * R, -0.34 * R, 0.84 * R);
+        ctx.bezierCurveTo(-0.56 * R, 0.42 * R, -0.56 * R, -0.40 * R, -0.34 * R, -0.78 * R);
+        ctx.closePath();
+        ctx.fill();
+
+        // Outer Fresnel Glass Rim
+        ctx.strokeStyle = pal.rim;
+        ctx.lineWidth = 1.0;
+        ctx.stroke();
+
+        // Glossy Specular Droplet Highlight on Curved Skin
+        ctx.save();
+        ctx.translate(0.46 * R, -0.24 * R);
+        ctx.rotate(0.32);
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.76)';
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 0.14 * R, 0.29 * R, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+
+        // Subtle Bottom Internal Skin Reflection Arc
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.34)';
+        ctx.lineWidth = 0.95;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.arc(0.16 * R, 0.12 * R, 0.56 * R, Math.PI * 0.14, Math.PI * 0.48);
+        ctx.stroke();
+
+        // 2) Luminous Translucent Cream-Frost Flat Cut Face (Oblique Cross-Section)
+        const fleshGrad = ctx.createLinearGradient(-0.56 * R, -0.72 * R, 0.04 * R, 0.78 * R);
+        fleshGrad.addColorStop(0, 'rgba(255, 254, 248, 0.98)');
+        fleshGrad.addColorStop(0.55, 'rgba(250, 239, 214, 0.95)');
+        fleshGrad.addColorStop(1, 'rgba(234, 215, 180, 0.92)');
+
+        ctx.fillStyle = fleshGrad;
+        ctx.beginPath();
+        ctx.moveTo(-0.34 * R, -0.76 * R);
+        ctx.bezierCurveTo(-0.08 * R, -0.84 * R, 0.06 * R, -0.44 * R, 0.04 * R, 0.03 * R);
+        ctx.bezierCurveTo(0.02 * R, 0.52 * R, -0.10 * R, 0.88 * R, -0.34 * R, 0.81 * R);
+        ctx.bezierCurveTo(-0.54 * R, 0.44 * R, -0.56 * R, -0.40 * R, -0.34 * R, -0.76 * R);
+        ctx.closePath();
+        ctx.fill();
+
+        // Crisp Rind Seam + Frosted Fresnel Rim around Cut Face
+        ctx.strokeStyle = pal.mid;
+        ctx.lineWidth = 1.1;
+        ctx.stroke();
+
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.82)';
+        ctx.lineWidth = 0.7;
+        ctx.beginPath();
+        ctx.moveTo(-0.33 * R, -0.71 * R);
+        ctx.bezierCurveTo(-0.50 * R, -0.36 * R, -0.50 * R, 0.38 * R, -0.33 * R, 0.75 * R);
+        ctx.stroke();
+
+        // Delicate Pale Core Outline inside Apple Flesh
+        ctx.strokeStyle = 'rgba(196, 166, 122, 0.44)';
+        ctx.lineWidth = 0.75;
+        ctx.beginPath();
+        ctx.moveTo(-0.24 * R, -0.34 * R);
+        ctx.quadraticCurveTo(-0.08 * R, 0.02 * R, -0.24 * R, 0.36 * R);
+        ctx.stroke();
+
+        // 3) 1–2 Cute Glossy Dark-Amber Seed Pips
+        ctx.save();
+        ctx.translate(-0.25 * R, -0.05 * R);
+        ctx.rotate(0.24);
+        ctx.fillStyle = '#4E2610';
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 0.085 * R, 0.165 * R, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = 'rgba(255, 246, 232, 0.88)';
+        ctx.beginPath();
+        ctx.arc(-0.02 * R, -0.05 * R, 0.03 * R, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+
+        if (h.seedCount > 1) {
+          ctx.save();
+          ctx.translate(-0.31 * R, 0.21 * R);
+          ctx.rotate(-0.22);
+          ctx.fillStyle = '#5D2E14';
+          ctx.beginPath();
+          ctx.ellipse(0, 0, 0.072 * R, 0.135 * R, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = 'rgba(255, 246, 232, 0.82)';
+          ctx.beginPath();
+          ctx.arc(-0.018 * R, -0.04 * R, 0.024 * R, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+
+        ctx.restore();
+      }
+
+      /* =========================================================
+         10. Unified 60fps Animation, Optics & Physics Loop
+      ========================================================= */
+      let lastFrame = performance.now();
+
+      function stepBodyList(list, isHalfList, dt, gravity, surfaceY, minBarX, maxBarX) {
+        for (let i = list.length - 1; i >= 0; i--) {
+          const a = list[i];
+
+          if (a === draggedBody) {
+            a.scaleX += (1.12 - a.scaleX) * Math.min(1, 18 * dt);
+            a.scaleY += (1.12 - a.scaleY) * Math.min(1, 18 * dt);
+            continue;
+          }
+
+          if (a.harvesting) {
+            a.x += a.vx * dt;
+            a.y += a.vy * dt;
+            a.vy -= 190 * dt;
+            a.rot += (isHalfList ? 5.6 : 4.2) * dt;
+            a.alpha -= 2.4 * dt;
+            if (a.alpha <= 0) list.splice(i, 1);
+            continue;
+          }
+
+          // Only whole apples auto-fade when exceeding MAX_APPLES; halves NEVER auto-fade!
+          if (!isHalfList && a.fading) {
+            a.alpha -= 1.6 * dt;
+            if (a.alpha <= 0) {
+              list.splice(i, 1);
+              updateCounterUI();
+              continue;
+            }
+          }
+
+          a.scaleX += (1 - a.scaleX) * Math.min(1, 15 * dt);
+          a.scaleY += (1 - a.scaleY) * Math.min(1, 15 * dt);
+
+          a.vy += gravity * dt;
+          a.x += a.vx * dt;
+          a.y += a.vy * dt;
+          a.rot += a.vRot * dt;
+
+          // Collision with the top edge of the Liquid Glass progress capsule
+          if (a.y + a.r >= surfaceY && a.x >= barBounds.left - a.r * 0.35 && a.x <= barBounds.right + a.r * 0.35) {
+            const impactSpeed = a.vy;
+            a.y = surfaceY - a.r;
+
+            if (impactSpeed > 72) {
+              const restitution = a.bounces === 0 ? (isHalfList ? 0.38 : 0.42) : 0.26;
+              a.vy = -impactSpeed * restitution;
+              a.vx *= 0.78;
+              a.vRot = isHalfList ? (a.vx / a.r) * 0.85 : (a.vx / a.r);
+
+              const intensity = Math.min(1, impactSpeed / 560);
+              a.scaleX = 1 + 0.19 * intensity;
+              a.scaleY = 1 - 0.17 * intensity;
+
+              if (a.bounces < 2) {
+                const fillEdgeX = barBounds.left + barBounds.width * currentProgressRatio;
+                const onFilled = a.x <= fillEdgeX;
+                spawnCausticRipple(a.x, onFilled);
+                if (a.bounces === 0) {
+                  impulseBar(intensity * (isHalfList ? 0.65 : 1));
+                  spawnPrismDewdrops(a.x, surfaceY, isHalfList ? 3 : 5, 'spark');
+                }
+                playCrystalTap(intensity * (a.bounces === 0 ? (isHalfList ? 0.68 : 1) : 0.38));
+              }
+              a.bounces += 1;
+              a.landedOnce = true;
+            } else {
+              a.vy = 0;
+              a.vx *= Math.pow(0.065, dt);
+              a.vRot = isHalfList ? a.vRot * Math.pow(0.08, dt) : (a.vx / a.r);
+              if (Math.abs(a.vx) < 4) {
+                a.vx = 0;
+                if (!isHalfList || Math.abs(a.vRot) < 0.08) a.vRot = 0;
+              }
+              a.landedOnce = true;
+            }
+          }
+
+          // Safety rescue if a body ever escapes past bar edges while falling
+          if (a.y + a.r > surfaceY + 26) {
+            a.x = Math.max(minBarX + a.r, Math.min(maxBarX - a.r, a.x));
+            a.y = surfaceY - a.r;
+            a.vy = -Math.min(180, Math.abs(a.vy) * 0.3);
+            a.vx *= 0.6;
+            a.landedOnce = true;
+          }
+
+          if (a.landedOnce || a.y + a.r > surfaceY - 12) {
+            if (a.x - a.r < minBarX) {
+              a.x = minBarX + a.r;
+              a.vx = Math.abs(a.vx) * 0.48;
+              a.vRot = a.vx / a.r;
+            } else if (a.x + a.r > maxBarX) {
+              a.x = maxBarX - a.r;
+              a.vx = -Math.abs(a.vx) * 0.48;
+              a.vRot = a.vx / a.r;
+            }
+          }
+        }
+      }
+
+      function frame(now) {
+        const dt = Math.min(0.032, (now - lastFrame) / 1000);
+        lastFrame = now;
+        const tSec = now * 0.001;
+
+        // Render Apple studio optical horizon backdrop + leftward progress fill particles
+        renderStudioBackdrop(tSec);
+        renderFillParticles(dt, tSec);
+
+        // 1) Tree canopy interruptible spring
+        if (Math.abs(canopySpring.angle) > 0.01 || Math.abs(canopySpring.vAngle) > 0.01 ||
+            Math.abs(canopySpring.squash) > 0.001 || Math.abs(canopySpring.vSquash) > 0.001) {
+          canopySpring.vAngle += (-200 * canopySpring.angle - 12 * canopySpring.vAngle) * dt;
+          canopySpring.angle += canopySpring.vAngle * dt;
+          canopySpring.vSquash += (-230 * canopySpring.squash - 14.5 * canopySpring.vSquash) * dt;
+          canopySpring.squash += canopySpring.vSquash * dt;
+
+          if (!prefersReducedMotion) {
+            const sx = 1 + canopySpring.squash * 0.085;
+            const sy = 1 - canopySpring.squash * 0.07;
+            treeCanopy.style.transform = `rotate(${canopySpring.angle.toFixed(2)}deg) scale(${sx.toFixed(4)}, ${sy.toFixed(4)})`;
+          }
+        } else if (treeCanopy.style.transform) {
+          treeCanopy.style.transform = '';
+        }
+
+        // 2) Liquid Glass progress capsule cushion spring
+        if (Math.abs(barSpring.y) > 0.01 || Math.abs(barSpring.vy) > 0.01) {
+          barSpring.vy += (-340 * barSpring.y - 18.5 * barSpring.vy) * dt;
+          barSpring.y += barSpring.vy * dt;
+          if (!prefersReducedMotion) {
+            const clampedY = Math.max(-2.4, Math.min(3.6, barSpring.y));
+            capsuleWrapEl.style.transform = `translate3d(0, ${clampedY.toFixed(2)}px, 0)`;
+          }
+        } else if (capsuleWrapEl.style.transform) {
+          capsuleWrapEl.style.transform = '';
+        }
+
+        // 3) Crystal whole apple & half-apple physics
+        const gravity = 1140;
+        const surfaceY = barBounds.top + 1.2;
+        const minBarX = barBounds.left + 8;
+        const maxBarX = barBounds.right - 8;
+
+        stepBodyList(apples, false, dt, gravity, surfaceY, minBarX, maxBarX);
+        stepBodyList(halves, true, dt, gravity, surfaceY, minBarX, maxBarX);
+
+        // 4) Unified Elastic Collisions (whole-whole, half-half, AND half-whole) with sweep-and-prune
+        const colliders = [];
+        for (let i = 0; i < apples.length; i++) {
+          const a = apples[i];
+          if (!a.harvesting && a !== draggedBody) colliders.push(a);
+        }
+        for (let i = 0; i < halves.length; i++) {
+          const h = halves[i];
+          if (!h.harvesting && h !== draggedBody) colliders.push(h);
+        }
+
+        if (colliders.length > 1) {
+          const maxSpan = 30; // safely above max diameter of two whole apples
+          for (let pass = 0; pass < 2; pass++) {
+            colliders.sort((a, b) => a.x - b.x);
+            for (let i = 0; i < colliders.length; i++) {
+              const a = colliders[i];
+              const invMassA = a.isHalf ? 1.75 : 1.0;
+              for (let j = i + 1; j < colliders.length; j++) {
+                const b = colliders[j];
+                const dx = b.x - a.x;
+                if (dx > maxSpan) break;
+
+                const dy = b.y - a.y;
+                const minDist = (a.r + b.r) * 0.94;
+                const distSq = dx * dx + dy * dy;
+                if (distSq > 0.001 && distSq < minDist * minDist) {
+                  const invMassB = b.isHalf ? 1.75 : 1.0;
+                  const invSum = invMassA + invMassB;
+                  const dist = Math.sqrt(distSq);
+                  const nx = dx / dist;
+                  const ny = dy / dist;
+                  const overlap = minDist - dist;
+
+                  a.x -= nx * overlap * (invMassA / invSum);
+                  a.y -= ny * overlap * (invMassA / invSum);
+                  b.x += nx * overlap * (invMassB / invSum);
+                  b.y += ny * overlap * (invMassB / invSum);
+
+                  // Keep bodies above progress bar surface & inside bar caps
+                  if (a.y + a.r > surfaceY && a.x >= barBounds.left - a.r * 0.35 && a.x <= barBounds.right + a.r * 0.35) {
+                    a.y = surfaceY - a.r;
+                  }
+                  if (b.y + b.r > surfaceY && b.x >= barBounds.left - b.r * 0.35 && b.x <= barBounds.right + b.r * 0.35) {
+                    b.y = surfaceY - b.r;
+                  }
+                  if (a.landedOnce) {
+                    if (a.x - a.r < minBarX) a.x = minBarX + a.r;
+                    else if (a.x + a.r > maxBarX) a.x = maxBarX - a.r;
+                  }
+                  if (b.landedOnce) {
+                    if (b.x - b.r < minBarX) b.x = minBarX + b.r;
+                    else if (b.x + b.r > maxBarX) b.x = maxBarX - b.r;
+                  }
+
+                  const rvx = b.vx - a.vx;
+                  const rvy = b.vy - a.vy;
+                  const velAlongNormal = rvx * nx + rvy * ny;
+                  if (velAlongNormal < 0) {
+                    const restitution = Math.abs(velAlongNormal) > 45 ? 0.26 : 0.05;
+                    const jImp = -(1 + restitution) * velAlongNormal / invSum;
+                    a.vx -= jImp * invMassA * nx;
+                    a.vy -= jImp * invMassA * ny;
+                    b.vx += jImp * invMassB * nx;
+                    b.vy += jImp * invMassB * ny;
+
+                    // Prevent dead-center vertical stacking jitter only on active impacts
+                    if (Math.abs(velAlongNormal) > 35 && Math.abs(nx) < 0.12 && Math.abs(ny) > 0.85) {
+                      const nudge = (Math.random() < 0.5 ? -1 : 1) * 32;
+                      a.vx -= nudge * (invMassA / invSum) * 2;
+                      b.vx += nudge * (invMassB / invSum) * 2;
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+
+        // 5) Step glass leaves & optical sparks
+        for (let i = prisms.length - 1; i >= 0; i--) {
+          const p = prisms[i];
+          p.life += dt;
+          if (p.life >= p.maxLife) {
+            prisms.splice(i, 1);
+            continue;
+          }
+          if (p.isLeaf) {
+            p.vx *= Math.pow(0.55, dt);
+            p.vy += 42 * dt;
+            p.x += (p.vx + Math.sin(p.life * 6 + p.phase) * 16) * dt;
+            p.y += p.vy * dt;
+            p.rot += p.vRot * dt;
+          } else {
+            p.vy += 190 * dt;
+            p.x += p.vx * dt;
+            p.y += p.vy * dt;
+          }
+        }
+
+        // 6) Render Physics Overlay (whole apples + sliced crystal half-apples)
+        ctx.clearRect(0, 0, stageW, stageH);
+
+        for (const p of prisms) {
+          const alpha = Math.max(0, 1 - Math.pow(p.life / p.maxLife, 1.6));
+          ctx.save();
+          ctx.globalAlpha = alpha;
+          ctx.fillStyle = p.color;
+          if (p.isLeaf) {
+            ctx.translate(p.x, p.y);
+            ctx.rotate(p.rot);
+            ctx.beginPath();
+            ctx.ellipse(0, 0, p.size, p.size * 0.5, 0, 0, Math.PI * 2);
+            ctx.fill();
+          } else {
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, p.size * alpha, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.restore();
+        }
+
+        for (const a of apples) {
+          drawCrystalApple(a);
+        }
+        for (const h of halves) {
+          drawCrystalHalfApple(h);
+        }
+
+        requestAnimationFrame(frame);
+      }
+
+      /* =========================================================
+         11. Bootstrap
+      ========================================================= */
+      updateCountdown();
+      window.setInterval(updateCountdown, 200);
+
+      resizeStudio();
+      syncGeometry();
+
+      if (typeof ResizeObserver !== 'undefined') {
+        const ro = new ResizeObserver(syncGeometry);
+        ro.observe(orchardStageEl);
+        ro.observe(progressTrackEl);
+      }
+      window.addEventListener('resize', () => {
+        resizeStudio();
+        syncGeometry();
+      });
+
+      requestAnimationFrame(frame);
+    })();
+  </script>
+</body>
+</html>
