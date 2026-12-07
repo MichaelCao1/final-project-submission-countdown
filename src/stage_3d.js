@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { BAR_CONFIG, evaluateTreeIdlePulse } from './countdown_math.js';
+import { BAR_CONFIG, evaluateTreeIdlePulse } from './countdown_math.js?v=20261208-3';
 
 /**
  * Full 3D Cupertino Obsidian Dark Liquid Glass Holiday Stage:
@@ -213,6 +213,10 @@ export function createStage3D(scene, bakedAssets) {
   // Portrait elevation & heroic scale state
   const barCenterX = (BAR_CONFIG.barLeftX + BAR_CONFIG.barRightX) * 0.5; // -0.40
   const portraitClockX = 0.22;
+  const desktopTitleY = 0.82;
+  const portraitTitleY = 1.00;
+  const desktopTitleScale = 0.218;
+  const portraitTitleScale = 0.355;
   let isPortraitMode = false;
   let clockXCurrent = barCenterX;
   let clockXTarget = barCenterX;
@@ -220,6 +224,10 @@ export function createStage3D(scene, bakedAssets) {
   let clockYTarget = BAR_CONFIG.clockY;
   let clockScaleCurrent = 1.0;
   let clockScaleTarget = 1.0;
+  let titleYCurrent = desktopTitleY;
+  let titleYTarget = desktopTitleY;
+  let titleScaleCurrent = desktopTitleScale;
+  let titleScaleTarget = desktopTitleScale;
   let hasRunUpdate = false;
 
   /* --------------------------------------------------------------------------
@@ -616,6 +624,74 @@ export function createStage3D(scene, bakedAssets) {
 
   let colonTargetDim = 0.0;
   let colonSmoothDim = 0.0;
+
+  // 2B. 3D Sculpted Liquid Glass "FINAL / SCREENING" Hero Title (same PBR titanium-glass lighting + subtle optical light-sweep)
+  const titleShaderUniforms = {
+    uTime: { value: 0 },
+  };
+  const titleMat = track(
+    new THREE.MeshPhysicalMaterial({
+      color: 0xeef5ff,
+      metalness: 0.72,
+      roughness: 0.15,
+      roughnessMap: bakedAssets.titaniumRoughTex,
+      normalMap: bakedAssets.titaniumNormalTex,
+      normalScale: new THREE.Vector2(0.14, 0.14),
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.05,
+      envMapIntensity: 1.62,
+      emissive: 0x1b304e,
+      emissiveIntensity: 0.28,
+    })
+  );
+  titleMat.onBeforeCompile = (shader) => {
+    shader.uniforms.uTime = titleShaderUniforms.uTime;
+    shader.vertexShader = shader.vertexShader
+      .replace(
+        '#include <common>',
+        /* glsl */ `
+        #include <common>
+        varying vec3 vTitleLocalPos;
+        `
+      )
+      .replace(
+        '#include <begin_vertex>',
+        /* glsl */ `
+        #include <begin_vertex>
+        vTitleLocalPos = position;
+        `
+      );
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        '#include <common>',
+        /* glsl */ `
+        #include <common>
+        uniform float uTime;
+        varying vec3 vTitleLocalPos;
+        `
+      )
+      .replace(
+        '#include <emissivemap_fragment>',
+        /* glsl */ `
+        #include <emissivemap_fragment>
+        float tSweepPhase = fract(uTime * 0.28);
+        float tSweepX = mix(-5.4, 5.4, tSweepPhase);
+        float tDiag = (vTitleLocalPos.x - vTitleLocalPos.y * 0.34 - tSweepX) * 0.72;
+        float tSweepBand = exp(-(tDiag * tDiag));
+        totalEmissiveRadiance += vec3(0.46, 0.72, 1.0) * (tSweepBand * 0.40);
+        `
+      );
+  };
+
+  let titleMesh = null;
+  if (bakedAssets.titleGeo) {
+    titleMesh = new THREE.Mesh(bakedAssets.titleGeo, titleMat);
+    titleMesh.position.set(0, titleYCurrent, 0);
+    titleMesh.scale.setScalar(titleScaleCurrent);
+    titleMesh.castShadow = true;
+    titleMesh.receiveShadow = true;
+    clockGroup.add(titleMesh);
+  }
 
   /* --------------------------------------------------------------------------
      3. High-Visibility 3D Liquid Glass Progress Bar (00:00 -> 23:59)
@@ -1717,18 +1793,34 @@ export function createStage3D(scene, bakedAssets) {
     clockXTarget = isPortraitMode ? portraitClockX : barCenterX;
     clockYTarget = isPortraitMode ? BAR_CONFIG.clockYPortrait : BAR_CONFIG.clockY;
     clockScaleTarget = isPortraitMode ? 1.12 : 1.0;
+    titleYTarget = isPortraitMode ? portraitTitleY : desktopTitleY;
+    titleScaleTarget = isPortraitMode ? portraitTitleScale : desktopTitleScale;
     // Snap immediately if called during initial boot layout before first rendered frame
     if (!hasRunUpdate) {
       clockXCurrent = clockXTarget;
       clockYCurrent = clockYTarget;
       clockScaleCurrent = clockScaleTarget;
+      titleYCurrent = titleYTarget;
+      titleScaleCurrent = titleScaleTarget;
       clockGroup.position.set(clockXCurrent, clockYCurrent, 0.0);
       clockGroup.scale.setScalar(clockScaleCurrent);
+      if (titleMesh) {
+        titleMesh.position.y = titleYCurrent;
+        titleMesh.scale.setScalar(titleScaleCurrent);
+      }
     }
   }
 
   function getClockY() {
     return clockYCurrent;
+  }
+
+  function getTitleTopWorldY() {
+    const titleH =
+      bakedAssets.titleGeo && bakedAssets.titleGeo.boundingBox
+        ? bakedAssets.titleGeo.boundingBox.max.y
+        : 2.42;
+    return clockYCurrent + (titleYCurrent + titleH * titleScaleCurrent) * clockScaleCurrent;
   }
 
   function updateCountdownDigits(state) {
@@ -1765,8 +1857,9 @@ export function createStage3D(scene, bakedAssets) {
     const scaledDt = safeDt * clamp(Number.isFinite(timeScale) ? timeScale : 1.0, 0.02, 2.0);
     const tSec = Number.isFinite(nowSec) ? nowSec : 0;
 
-    // 0. Nocturnal frosted grass breeze uniform
+    // 0. Nocturnal frosted grass breeze & 3D title light-sweep uniforms
     grassShaderUniforms.uTime.value = tSec;
+    titleShaderUniforms.uTime.value = prefersReducedMotion ? 0.0 : tSec;
 
     // 1. Drift optical light ribbons smoothly behind the Liquid Glass capsule
     for (let i = 0; i < ribbons.length; i++) {
@@ -1775,28 +1868,44 @@ export function createStage3D(scene, bakedAssets) {
       r.mesh.rotation.z = Math.cos(tSec * r.cfg.speed * 0.7 + r.cfg.phase) * 0.025;
     }
 
-    // 2. Smooth 3D clock vertical portrait elevation + optical centering/scale + digit tick springs & colon pulse
+    // 2. Smooth 3D clock vertical portrait elevation + optical centering/scale + 3D title layout + digit tick springs & colon pulse
     const clockLerp = Math.min(1, safeDt * 10.0);
     if (
       Math.abs(clockYTarget - clockYCurrent) > 0.0005 ||
       Math.abs(clockXTarget - clockXCurrent) > 0.0005 ||
-      Math.abs(clockScaleTarget - clockScaleCurrent) > 0.0005
+      Math.abs(clockScaleTarget - clockScaleCurrent) > 0.0005 ||
+      Math.abs(titleYTarget - titleYCurrent) > 0.0005 ||
+      Math.abs(titleScaleTarget - titleScaleCurrent) > 0.0005
     ) {
       clockXCurrent += (clockXTarget - clockXCurrent) * clockLerp;
       clockYCurrent += (clockYTarget - clockYCurrent) * clockLerp;
       clockScaleCurrent += (clockScaleTarget - clockScaleCurrent) * clockLerp;
+      titleYCurrent += (titleYTarget - titleYCurrent) * clockLerp;
+      titleScaleCurrent += (titleScaleTarget - titleScaleCurrent) * clockLerp;
       clockGroup.position.set(clockXCurrent, clockYCurrent, 0.0);
       clockGroup.scale.setScalar(clockScaleCurrent);
+      if (titleMesh) {
+        titleMesh.position.y = titleYCurrent;
+        titleMesh.scale.setScalar(titleScaleCurrent);
+      }
     } else if (
       clockYCurrent !== clockYTarget ||
       clockXCurrent !== clockXTarget ||
-      clockScaleCurrent !== clockScaleTarget
+      clockScaleCurrent !== clockScaleTarget ||
+      titleYCurrent !== titleYTarget ||
+      titleScaleCurrent !== titleScaleTarget
     ) {
       clockXCurrent = clockXTarget;
       clockYCurrent = clockYTarget;
       clockScaleCurrent = clockScaleTarget;
+      titleYCurrent = titleYTarget;
+      titleScaleCurrent = titleScaleTarget;
       clockGroup.position.set(clockXCurrent, clockYCurrent, 0.0);
       clockGroup.scale.setScalar(clockScaleCurrent);
+      if (titleMesh) {
+        titleMesh.position.y = titleYCurrent;
+        titleMesh.scale.setScalar(titleScaleCurrent);
+      }
     }
 
     const dStiff = 190.0;
@@ -2030,6 +2139,7 @@ export function createStage3D(scene, bakedAssets) {
     getTreeIdleState,
     setPortraitMode,
     getClockY,
+    getTitleTopWorldY,
     updateCountdownDigits,
     updateProgress,
     setTheme,

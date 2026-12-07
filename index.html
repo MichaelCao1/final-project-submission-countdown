@@ -945,11 +945,8 @@
       </div>
     </header>
 
-    <!-- Centered Stacked Uppercase Title Above 3D Countdown -->
-    <h1 class="hero-title" id="heroTitle">
-      <span class="shimmer-text">FINAL</span>
-      <span class="shimmer-text">SCREENING</span>
-    </h1>
+    <!-- Accessible Screen-Reader Title (visual FINAL / SCREENING is rendered in true 3D Liquid Glass inside the WebGL2 scene) -->
+    <h1 class="sr-only">Final Screening</h1>
 
     <!-- Non-Selectable Projected 3D Progress Bar Endpoints -->
     <div class="stage-labels" id="stageLabels" aria-hidden="false">
@@ -994,6 +991,6 @@
     <span class="sr-only" id="srTimerReadout" role="timer" aria-live="off">00:00:00</span>
   </div>
 
-  <script type="module" src="./src/main.js?v=20261208-2"></script>
+  <script type="module" src="./src/main.js?v=20261208-3"></script>
 </body>
 </html>

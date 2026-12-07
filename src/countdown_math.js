@@ -34,8 +34,8 @@ export const BAR_CONFIG = Object.freeze({
   treeX: 3.78,
   treeBaseY: -1.04,
   surfaceY: -0.54,
-  clockY: 1.48,
-  clockYPortrait: 3.30,
+  clockY: 1.86,
+  clockYPortrait: 5.15,
 });
 
 const WEEKDAYS_SHORT = Object.freeze([

@@ -1262,6 +1262,292 @@ function bakeDigitGeometries() {
   return digitGeometries;
 }
 
+const TITLE_EXTRUDE_OPTS = {
+  depth: 0.19,
+  bevelEnabled: true,
+  bevelThickness: 0.056,
+  bevelSize: 0.034,
+  bevelSegments: 6,
+  curveSegments: 20,
+};
+
+/**
+ * Builds sculpted SF-Pro-inspired uppercase letter shapes for 3D "FINAL" / "SCREENING".
+ * Base stroke width ~0.092 (+ 2 * bevelSize 0.034 => crisp ~0.160 visual weight, matching 3D digits).
+ * Vertical span y in [-0.46, +0.46] (+ bevel => ~0.99 height).
+ */
+function buildTitleLetterShapes(char) {
+  switch (char) {
+    case 'F': {
+      const raw = [
+        [-0.24, -0.46],
+        [-0.148, -0.46],
+        [-0.148, -0.015],
+        [0.20, -0.015],
+        [0.20, 0.077],
+        [-0.148, 0.077],
+        [-0.148, 0.368],
+        [0.245, 0.368],
+        [0.245, 0.46],
+        [-0.24, 0.46],
+      ];
+      const radii = [0.016, 0.016, 0.026, 0.016, 0.016, 0.026, 0.026, 0.016, 0.016, 0.018];
+      return [pointsToShape(ensureWinding(dedupeNearbyPoints(filletClosedPolygon(raw, 0.018, radii, 5)), true))];
+    }
+
+    case 'I': {
+      const raw = [
+        [-0.046, -0.46],
+        [0.046, -0.46],
+        [0.046, 0.46],
+        [-0.046, 0.46],
+      ];
+      return [pointsToShape(ensureWinding(dedupeNearbyPoints(filletClosedPolygon(raw, 0.016, null, 5)), true))];
+    }
+
+    case 'L': {
+      const raw = [
+        [-0.235, -0.46],
+        [0.235, -0.46],
+        [0.235, -0.368],
+        [-0.143, -0.368],
+        [-0.143, 0.46],
+        [-0.235, 0.46],
+      ];
+      const radii = [0.018, 0.016, 0.016, 0.028, 0.016, 0.016];
+      return [pointsToShape(ensureWinding(dedupeNearbyPoints(filletClosedPolygon(raw, 0.018, radii, 5)), true))];
+    }
+
+    case 'E': {
+      const raw = [
+        [-0.24, -0.46],
+        [0.245, -0.46],
+        [0.245, -0.368],
+        [-0.148, -0.368],
+        [-0.148, -0.046],
+        [0.198, -0.046],
+        [0.198, 0.046],
+        [-0.148, 0.046],
+        [-0.148, 0.368],
+        [0.245, 0.368],
+        [0.245, 0.46],
+        [-0.24, 0.46],
+      ];
+      const radii = [0.018, 0.016, 0.016, 0.026, 0.026, 0.016, 0.016, 0.026, 0.026, 0.016, 0.016, 0.018];
+      return [pointsToShape(ensureWinding(dedupeNearbyPoints(filletClosedPolygon(raw, 0.018, radii, 5)), true))];
+    }
+
+    case 'N': {
+      const raw = [
+        [-0.29, -0.46],
+        [-0.198, -0.46],
+        [-0.198, 0.235],
+        [0.195, -0.46],
+        [0.29, -0.46],
+        [0.29, 0.46],
+        [0.198, 0.46],
+        [0.198, -0.235],
+        [-0.195, 0.46],
+        [-0.29, 0.46],
+      ];
+      // Generous concave fillets at inner V-crotches (indices 2 and 7) keep bevels 100% smooth
+      const radii = [0.016, 0.016, 0.044, 0.020, 0.016, 0.016, 0.016, 0.044, 0.020, 0.016];
+      return [pointsToShape(ensureWinding(dedupeNearbyPoints(filletClosedPolygon(raw, 0.018, radii, 6)), true))];
+    }
+
+    case 'A': {
+      const rawOuter = [
+        [-0.325, -0.46],
+        [-0.222, -0.46],
+        [-0.153, -0.225],
+        [0.153, -0.225],
+        [0.222, -0.46],
+        [0.325, -0.46],
+        [0.056, 0.46],
+        [-0.056, 0.46],
+      ];
+      const outerRadii = [0.016, 0.016, 0.028, 0.028, 0.016, 0.016, 0.022, 0.022];
+      const outer = filletClosedPolygon(rawOuter, 0.018, outerRadii, 6);
+
+      const rawHole = [
+        [0.0, 0.298],
+        [0.126, -0.133],
+        [-0.126, -0.133],
+      ];
+      const hole = filletClosedPolygon(rawHole, 0.026, [0.024, 0.028, 0.028], 6);
+
+      const shape = pointsToShape(ensureWinding(dedupeNearbyPoints(outer), true));
+      shape.holes.push(pointsToPath(ensureWinding(dedupeNearbyPoints(hole), false)));
+      return [shape];
+    }
+
+    case 'C': {
+      const pts = [];
+      const cx = 0.015;
+      const aTop = (38 * Math.PI) / 180;
+      const aBot = Math.PI * 2 - aTop;
+      // Outer arch CCW from +38° around top, left, bottom to 322°
+      appendArcPoints(pts, cx, 0.0, 0.305, 0.46, aTop, aBot, 38);
+      // Rounded bottom-right terminal cap
+      const botCapCx = cx + Math.cos(aBot) * 0.259;
+      const botCapCy = Math.sin(aBot) * 0.414;
+      appendArcPoints(pts, botCapCx, botCapCy, 0.046, 0.046, aBot, aBot + Math.PI, 8);
+      // Inner arch CW back from 322° to +38°
+      appendArcPoints(pts, cx, 0.0, 0.213, 0.368, aBot, aTop, 36);
+      // Rounded top-right terminal cap closing back to outer +38°
+      const topCapCx = cx + Math.cos(aTop) * 0.259;
+      const topCapCy = Math.sin(aTop) * 0.414;
+      appendArcPoints(pts, topCapCx, topCapCy, 0.046, 0.046, aTop - Math.PI, aTop, 8);
+      return [pointsToShape(ensureWinding(dedupeNearbyPoints(pts), true))];
+    }
+
+    case 'G': {
+      const pts = [];
+      const aTop = (44 * Math.PI) / 180;
+      const aOuterJoin = (352 * Math.PI) / 180;
+      const aInnerJoin = (348 * Math.PI) / 180;
+      // Outer arch CCW from +44° around top, left, bottom to 352°
+      appendArcPoints(pts, 0.0, 0.0, 0.31, 0.46, aTop, aOuterJoin, 40);
+      // Right outer wall up to crossbar top-right
+      pts.push([0.31, 0.032]);
+      appendQuadPoints(pts, [0.31, 0.032], [0.31, 0.056], [0.284, 0.056], 5);
+      // Top of horizontal crossbar inward to rounded left cap
+      pts.push([0.015, 0.056]);
+      appendArcPoints(pts, 0.015, 0.010, 0.046, 0.046, Math.PI * 0.5, Math.PI * 1.5, 8);
+      // Underside of crossbar out to inner right wall
+      pts.push([0.194, -0.036]);
+      appendQuadPoints(pts, [0.194, -0.036], [0.218, -0.036], [0.218, -0.062], 5);
+      // Inner arch CW back around bottom, left, top to +44°
+      appendArcPoints(pts, 0.0, 0.0, 0.218, 0.368, aInnerJoin, aTop, 38);
+      // Rounded top-right terminal cap closing back to outer +44°
+      const topCapCx = Math.cos(aTop) * 0.264;
+      const topCapCy = Math.sin(aTop) * 0.414;
+      appendArcPoints(pts, topCapCx, topCapCy, 0.046, 0.046, aTop - Math.PI, aTop, 8);
+      return [pointsToShape(ensureWinding(dedupeNearbyPoints(pts), true))];
+    }
+
+    case 'R': {
+      const pts = [];
+      // Bottom-left of vertical stem -> bottom-right -> up to bowl underside
+      pts.push([-0.26, -0.442]);
+      appendQuadPoints(pts, [-0.26, -0.442], [-0.26, -0.46], [-0.242, -0.46], 4);
+      pts.push([-0.186, -0.46]);
+      appendQuadPoints(pts, [-0.186, -0.46], [-0.168, -0.46], [-0.168, -0.442], 4);
+      pts.push([-0.168, -0.062]);
+      appendQuadPoints(pts, [-0.168, -0.062], [-0.168, -0.035], [-0.140, -0.035], 5);
+      // Bowl underside -> inner diagonal leg
+      pts.push([-0.006, -0.035]);
+      appendQuadPoints(pts, [-0.006, -0.035], [0.022, -0.035], [0.033, -0.062], 5);
+      pts.push([0.178, -0.442]);
+      appendQuadPoints(pts, [0.178, -0.442], [0.186, -0.46], [0.205, -0.46], 4);
+      pts.push([0.270, -0.46]);
+      appendQuadPoints(pts, [0.270, -0.46], [0.290, -0.46], [0.283, -0.440], 4);
+      // Outer diagonal leg up to outer bowl shoulder (-64°)
+      const aShoulder = (-64 * Math.PI) / 180;
+      const shX = 0.02 + Math.cos(aShoulder) * 0.25;
+      const shY = 0.215 + Math.sin(aShoulder) * 0.245;
+      pts.push([shX + 0.014, shY - 0.032]);
+      appendQuadPoints(pts, [shX + 0.014, shY - 0.032], [shX - 0.004, shY - 0.006], [shX, shY], 5);
+      // Outer upper bowl CCW from -64° around 0° to +90°
+      appendArcPoints(pts, 0.02, 0.215, 0.25, 0.245, aShoulder, Math.PI * 0.5, 24);
+      // Top bar back to top-left corner
+      pts.push([-0.242, 0.46]);
+      appendQuadPoints(pts, [-0.242, 0.46], [-0.26, 0.46], [-0.26, 0.442], 4);
+
+      // D-shaped counter hole (CW)
+      const holePts = [];
+      holePts.push([-0.146, 0.368]);
+      appendArcPoints(holePts, 0.02, 0.2125, 0.158, 0.1555, Math.PI * 0.5, -Math.PI * 0.5, 22);
+      holePts.push([-0.146, 0.057]);
+      appendQuadPoints(holePts, [-0.146, 0.057], [-0.168, 0.057], [-0.168, 0.079], 4);
+      holePts.push([-0.168, 0.346]);
+      appendQuadPoints(holePts, [-0.168, 0.346], [-0.168, 0.368], [-0.146, 0.368], 4);
+
+      const shape = pointsToShape(ensureWinding(dedupeNearbyPoints(pts), true));
+      shape.holes.push(pointsToPath(ensureWinding(dedupeNearbyPoints(holePts), false)));
+      return [shape];
+    }
+
+    case 'S': {
+      // Smooth C1-continuous 4-cubic SF Pro 'S' centerline -> rounded-cap offset ribbon
+      const center = [[0.205, 0.315]];
+      appendCubicPoints(center, [0.205, 0.315], [0.155, 0.445], [-0.215, 0.445], [-0.215, 0.220], 18);
+      appendCubicPoints(center, [-0.215, 0.220], [-0.215, 0.085], [-0.095, 0.045], [0.0, 0.015], 14);
+      appendCubicPoints(center, [0.0, 0.015], [0.095, -0.015], [0.228, -0.058], [0.228, -0.210], 14);
+      appendCubicPoints(center, [0.228, -0.210], [0.228, -0.450], [-0.165, -0.450], [-0.222, -0.305], 18);
+      const ribbon = buildOffsetRibbon(dedupeNearbyPoints(center, 0.002), 0.046, 10);
+      return [pointsToShape(ribbon)];
+    }
+
+    default:
+      return buildTitleLetterShapes('I');
+  }
+}
+
+/**
+ * Bakes a single merged 3D sculpted Liquid Glass geometry for stacked "FINAL" / "SCREENING".
+ * Bottom baseline sits at y = 0, top sits at y ~= 2.42, centered horizontally (x = 0) and in Z (z = 0).
+ */
+function bakeTitleGeometry() {
+  const uniqueChars = ['F', 'I', 'N', 'A', 'L', 'S', 'C', 'R', 'E', 'G'];
+  const glyphTemplates = {};
+
+  for (const ch of uniqueChars) {
+    const shapes = buildTitleLetterShapes(ch);
+    const geo = new THREE.ExtrudeGeometry(shapes, TITLE_EXTRUDE_OPTS);
+    geo.computeBoundingBox();
+    const bb = geo.boundingBox;
+    const cx = (bb.min.x + bb.max.x) * 0.5;
+    const cy = (bb.min.y + bb.max.y) * 0.5;
+    const cz = (bb.min.z + bb.max.z) * 0.5;
+    geo.translate(-cx, -cy, -cz);
+    geo.computeVertexNormals();
+    glyphTemplates[ch] = {
+      geo,
+      width: bb.max.x - bb.min.x,
+      height: bb.max.y - bb.min.y,
+    };
+  }
+
+  const lines = [
+    { text: 'FINAL', centerY: 1.98 },
+    { text: 'SCREENING', centerY: 0.50 },
+  ];
+  const letterGap = 0.30;
+  const parts = [];
+
+  for (let l = 0; l < lines.length; l++) {
+    const line = lines[l];
+    let totalW = 0;
+    for (let i = 0; i < line.text.length; i++) {
+      totalW += glyphTemplates[line.text[i]].width;
+      if (i > 0) totalW += letterGap;
+    }
+
+    let cursorX = -totalW * 0.5;
+    for (let i = 0; i < line.text.length; i++) {
+      const tpl = glyphTemplates[line.text[i]];
+      const placed = tpl.geo.clone();
+      placed.translate(cursorX + tpl.width * 0.5, line.centerY, 0);
+      parts.push(placed);
+      cursorX += tpl.width + letterGap;
+    }
+  }
+
+  for (const ch of uniqueChars) {
+    glyphTemplates[ch].geo.dispose();
+  }
+
+  const merged = mergeSimpleGeometries(parts);
+  merged.computeBoundingBox();
+  const mbb = merged.boundingBox;
+  // Normalize cleanly so bottom rests at y = 0 and X/Z are centered on 0
+  merged.translate(-(mbb.min.x + mbb.max.x) * 0.5, -mbb.min.y, -(mbb.min.z + mbb.max.z) * 0.5);
+  merged.computeBoundingBox();
+  merged.computeBoundingSphere();
+  return merged;
+}
+
 /* ============================================================================
    STAGE 4: Smooth Sculpted 3D Apple Geometries (Whole, Half, Giant Wedge, Leaf)
 ============================================================================ */
@@ -2042,9 +2328,10 @@ export async function bakeStudioAssets(renderer, onProgress) {
   report(0.58, 'Generating titanium, meadow & glass textures…');
   await yieldFrame();
 
-  // Stage 3: Smooth Rounded Beveled 3D SF-Pro Digit Geometries
+  // Stage 3: Smooth Rounded Beveled 3D SF-Pro Digit & Title Geometries
   const digitGeometries = bakeDigitGeometries();
-  report(0.80, 'Sculpting 3D Liquid Glass digits…');
+  const titleGeo = bakeTitleGeometry();
+  report(0.80, 'Sculpting 3D Liquid Glass typography…');
   await yieldFrame();
 
   // Stage 4: Smooth Sculpted 3D Apple, Gift Box, Christmas Star & Grass Tuft Geometries
@@ -2062,6 +2349,7 @@ export async function bakeStudioAssets(renderer, onProgress) {
     particleTex,
     grassGroundTex,
     digitGeometries,
+    titleGeo,
     wholeAppleGeo: appleGeos.wholeAppleGeo,
     halfAppleSkinGeo: appleGeos.halfAppleSkinGeo,
     halfAppleCutGeo: appleGeos.halfAppleCutGeo,
@@ -2086,6 +2374,7 @@ export async function bakeStudioAssets(renderer, onProgress) {
       for (const k of Object.keys(digitGeometries)) {
         digitGeometries[k].dispose();
       }
+      titleGeo.dispose();
       appleGeos.wholeAppleGeo.dispose();
       appleGeos.halfAppleSkinGeo.dispose();
       appleGeos.halfAppleCutGeo.dispose();
