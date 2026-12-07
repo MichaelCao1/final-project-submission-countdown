@@ -14,7 +14,7 @@ import { createStage3D } from './stage_3d.js';
 import { createAudioEngine } from './audio.js';
 import { createApplePhysics } from './apples_physics.js';
 
-const INITIAL_HINT = 'Tap or hold the tree · Slice giant apples for bullet time';
+const INITIAL_HINT = 'Tap the tree';
 const DEFAULT_SCAM_MESSAGE = "That's a scam. Keep grinding!";
 
 function clamp(v, lo, hi) {
@@ -43,6 +43,7 @@ async function boot() {
   const loadingLabelEl = document.getElementById('loadingLabel');
 
   const dateMetaEl = document.getElementById('dateMeta');
+  const heroTitleEl = document.getElementById('heroTitle');
   const barScaleRowEl = document.getElementById('barScaleRow');
   const srTimerReadoutEl = document.getElementById('srTimerReadout');
 
@@ -150,9 +151,9 @@ async function boot() {
       return;
     }
 
-    // Cumulative-only counter (English)
+    // Minimal cumulative-only counter
     if (appleCounterTextEl) {
-      appleCounterTextEl.textContent = `Total dropped: ${totalDropped}`;
+      appleCounterTextEl.textContent = `Dropped: ${totalDropped}`;
     }
     if (harvestBtnEl) {
       harvestBtnEl.hidden = !hasActiveOnStage;
@@ -457,6 +458,8 @@ async function boot() {
   let lastProjL = -1;
   let lastProjW = -1;
   let lastProjScaleY = -1;
+  let lastProjTitleX = -1;
+  let lastProjTitleY = -1;
   let lastProjScamY = -1;
 
   function updateProjectedLabels(force = false) {
@@ -470,14 +473,13 @@ async function boot() {
     _projBarRight.set(BAR_CONFIG.barRightX, BAR_CONFIG.centerY, 0).project(cam);
     _projBarTop.set(barCenterX, BAR_CONFIG.surfaceY, 0).project(cam);
     _projBarBot.set(barCenterX, BAR_CONFIG.centerY - BAR_CONFIG.radius, 0).project(cam);
-    _projClockTop.set(clockCenterX + 0.95, currentClockY + 0.68, 0).project(cam);
+    _projClockTop.set(clockCenterX, currentClockY + 0.68, 0).project(cam);
     _projClockBot.set(clockCenterX, currentClockY - 0.64, 0).project(cam);
 
     const rawLeftX = (_projBarLeft.x * 0.5 + 0.5) * viewW;
     const rawRightX = (_projBarRight.x * 0.5 + 0.5) * viewW;
-    const barTopPx = (-_projBarTop.y * 0.5 + 0.5) * viewH;
     const barBotPx = (-_projBarBot.y * 0.5 + 0.5) * viewH;
-    const clockTopX = (_projClockTop.x * 0.5 + 0.5) * viewW;
+    const clockCenterPx = (_projClockTop.x * 0.5 + 0.5) * viewW;
     const clockTopPx = (-_projClockTop.y * 0.5 + 0.5) * viewH;
     const clockBotPx = (-_projClockBot.y * 0.5 + 0.5) * viewH;
 
@@ -489,9 +491,25 @@ async function boot() {
     const barRight = clamp(rawRightX, barLeft + minBarW, viewW - minMargin);
     const barWidth = Math.max(minBarW, barRight - barLeft);
 
-    // Anchor BOTH +1:00 bonus toast and the 10s scam banner cleanly ABOVE the 3D countdown digits
-    bonusAnchorX = clamp(clockTopX, viewW * 0.32, viewW - 72);
-    bonusAnchorY = clamp(clockTopPx - (isCompact ? 26 : 30), isCompact ? 96 : 84, Math.max(96, barTopPx - 110));
+    // Center "FINAL / SCREENING" directly above the 3D countdown digits
+    const titleX = clamp(clockCenterPx, viewW * 0.3, viewW * 0.7);
+    const titleBottomY = clamp(
+      clockTopPx - (isCompact ? 18 : 16),
+      isCompact ? 116 : 104,
+      Math.max(116, clockTopPx - 10)
+    );
+    const titleBlockH = isCompact ? 46 : 54;
+    const titleTopY = titleBottomY - titleBlockH;
+
+    // Anchor BOTH +1:00 bonus toast and 10s scam banner cleanly above FINAL / SCREENING
+    const scamBannerH = isCompact ? 34 : 38;
+    bonusAnchorX = titleX;
+    bonusAnchorY = clamp(titleTopY - (isCompact ? 20 : 18), isCompact ? 76 : 66, Math.max(76, titleTopY - 12));
+    const scamY = clamp(
+      titleTopY - scamBannerH - (isCompact ? 14 : 12),
+      isCompact ? 62 : 56,
+      Math.max(62, titleTopY - scamBannerH - 8)
+    );
 
     // Position "00:00 / 13:00" cleanly beneath the 3D glass capsule
     const scaleY = clamp(
@@ -500,18 +518,12 @@ async function boot() {
       Math.max(clockBotPx + 40, viewH - (isCompact ? 60 : 68))
     );
 
-    // Place the crimson-gold scam banner in the same zone ABOVE the 3D countdown digits
-    const scamBannerH = isCompact ? 34 : 38;
-    const scamY = clamp(
-      clockTopPx - scamBannerH - (isCompact ? 18 : 22),
-      isCompact ? 80 : 68,
-      Math.max(isCompact ? 80 : 68, clockTopPx - scamBannerH - 10)
-    );
-
     // Round to 0.5px to avoid pointless style writes at steady state
     const rL = Math.round(barLeft * 2) * 0.5;
     const rW = Math.round(barWidth * 2) * 0.5;
     const rScaleY = Math.round(scaleY * 2) * 0.5;
+    const rTitleX = Math.round(titleX * 2) * 0.5;
+    const rTitleY = Math.round(titleBottomY * 2) * 0.5;
     const rScamY = Math.round(scamY * 2) * 0.5;
 
     if (
@@ -519,13 +531,20 @@ async function boot() {
       rL !== lastProjL ||
       rW !== lastProjW ||
       rScaleY !== lastProjScaleY ||
+      rTitleX !== lastProjTitleX ||
+      rTitleY !== lastProjTitleY ||
       rScamY !== lastProjScamY
     ) {
       lastProjL = rL;
       lastProjW = rW;
       lastProjScaleY = rScaleY;
+      lastProjTitleX = rTitleX;
+      lastProjTitleY = rTitleY;
       lastProjScamY = rScamY;
 
+      if (heroTitleEl) {
+        heroTitleEl.style.transform = `translate3d(${rTitleX}px, ${rTitleY}px, 0) translate(-50%, -100%)`;
+      }
       if (barScaleRowEl) {
         barScaleRowEl.style.width = `${rW}px`;
         barScaleRowEl.style.transform = `translate3d(${rL}px, ${rScaleY}px, 0)`;
@@ -537,6 +556,7 @@ async function boot() {
 
     if (!labelsInitialized) {
       labelsInitialized = true;
+      if (heroTitleEl) heroTitleEl.classList.add('is-ready');
       if (barScaleRowEl) barScaleRowEl.classList.add('is-ready');
     }
   }

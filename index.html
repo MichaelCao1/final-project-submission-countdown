@@ -194,29 +194,43 @@
     .brand-lockup {
       display: flex;
       align-items: center;
-      gap: 14px;
       min-width: 0;
-      flex-wrap: wrap;
       pointer-events: none;
     }
 
-    .brand-lockup h1 {
+    /* Centered 2-Line Uppercase Hero Title Directly Above 3D Countdown */
+    .hero-title {
+      position: fixed;
+      top: 0;
+      left: 0;
+      z-index: 12;
+      margin: 0;
       font-family: var(--font-display);
-      font-size: 0.8125rem;
-      font-weight: 600;
-      letter-spacing: 0.11em;
+      font-size: clamp(1.08rem, 2.1vw, 1.48rem);
+      font-weight: 500;
+      letter-spacing: 0.16em;
       text-transform: uppercase;
-      color: var(--ink-primary);
-      line-height: 1.12;
-      white-space: nowrap;
-      display: inline-flex;
+      line-height: 1.24;
+      text-align: center;
+      display: flex;
       flex-direction: column;
-      align-items: flex-start;
-      gap: 1px;
+      align-items: center;
+      gap: 2px;
+      pointer-events: none;
+      user-select: none;
+      -webkit-user-select: none;
+      white-space: nowrap;
+      will-change: transform, opacity;
+      opacity: 0;
+      transition: opacity 280ms var(--ease-apple);
       text-shadow: var(--caption-shadow);
     }
 
-    .brand-lockup h1 .shimmer-text {
+    .hero-title.is-ready {
+      opacity: 1;
+    }
+
+    .hero-title .shimmer-text {
       display: block;
     }
 
@@ -773,33 +787,27 @@
     @media (max-width: 640px) {
       .top-bar {
         padding: max(14px, env(safe-area-inset-top)) 16px 0;
-        display: grid;
-        grid-template-columns: 1fr auto;
+        display: flex;
         align-items: center;
-        gap: 6px 10px;
+        justify-content: space-between;
+        gap: 10px;
       }
 
       .brand-lockup {
-        display: contents;
-      }
-
-      .brand-lockup h1 {
-        grid-column: 1;
-        grid-row: 1;
-        font-size: 0.78rem;
-        letter-spacing: 0.10em;
+        display: flex;
+        align-items: center;
       }
 
       .date-meta {
-        grid-column: 1 / -1;
-        grid-row: 2;
-        font-size: var(--text-xs);
+        font-size: var(--text-sm);
+      }
+
+      .hero-title {
+        font-size: 1.12rem;
+        letter-spacing: 0.15em;
       }
 
       .glass-controls {
-        grid-column: 2;
-        grid-row: 1;
-        justify-self: end;
         gap: 6px;
       }
 
@@ -911,10 +919,6 @@
     <!-- Top Bar -->
     <header class="top-bar">
       <div class="brand-lockup">
-        <h1>
-          <span class="shimmer-text">FINAL</span>
-          <span class="shimmer-text">SCREENING</span>
-        </h1>
         <span class="date-meta" id="dateMeta">Syncing…</span>
       </div>
 
@@ -940,6 +944,12 @@
         </button>
       </div>
     </header>
+
+    <!-- Centered Stacked Uppercase Title Above 3D Countdown -->
+    <h1 class="hero-title" id="heroTitle">
+      <span class="shimmer-text">FINAL</span>
+      <span class="shimmer-text">SCREENING</span>
+    </h1>
 
     <!-- Non-Selectable Projected 3D Progress Bar Endpoints -->
     <div class="stage-labels" id="stageLabels" aria-hidden="false">
@@ -970,14 +980,14 @@
       </div>
     </div>
 
-    <!-- Clean Cupertino Footer -->
+    <!-- Clean Minimal Footer -->
     <footer class="stage-footer">
       <div class="footer-inner">
         <div class="footer-left">
-          <span class="counter-text" id="appleCounterText">Tap or hold the tree · Slice giant apples for bullet time</span>
+          <span class="counter-text" id="appleCounterText">Tap the tree</span>
           <button type="button" class="apple-pill harvest-pill" id="harvestBtn" hidden>Clear</button>
         </div>
-        <span class="footer-right">Target Dec 8 · 13:00</span>
+        <span class="footer-right">Dec 8 · 13:00</span>
       </div>
     </footer>
 
