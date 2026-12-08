@@ -1736,6 +1736,683 @@ function bakeTitleGeometry() {
   return merged;
 }
 
+const CJK_EXTRUDE_OPTS = {
+  depth: 0.17,
+  bevelEnabled: true,
+  bevelThickness: 0.046,
+  bevelSize: 0.0065,
+  bevelSegments: 5,
+  curveSegments: 12,
+};
+
+/**
+ * Extracts strictly closed contour loops from a 2D scalar alpha field via Marching Squares.
+ * Uses integer grid-edge IDs and consistent directed winding (inside on right in Y-down canvas
+ * coords => CCW outer / CW hole after flipping to Y-up 3D coords), handling saddle cases 5 & 10.
+ */
+function extractMarchingSquaresContours(field, width, height, iso = 122.5 / 255) {
+  const nextEdge = new Map();
+  const edgePos = new Map();
+
+  const hKey = (x, y) => (y * width + x) * 2;
+  const vKey = (x, y) => (y * width + x) * 2 + 1;
+
+  const hPoint = (x, y) => {
+    const v0 = field[y * width + x];
+    const v1 = field[y * width + x + 1];
+    const denom = v1 - v0;
+    const t = Math.abs(denom) > 1e-7 ? clamp01((iso - v0) / denom) : 0.5;
+    return [x + t, y];
+  };
+
+  const vPoint = (x, y) => {
+    const v0 = field[y * width + x];
+    const v1 = field[(y + 1) * width + x];
+    const denom = v1 - v0;
+    const t = Math.abs(denom) > 1e-7 ? clamp01((iso - v0) / denom) : 0.5;
+    return [x, y + t];
+  };
+
+  const addSeg = (fromK, fromP, toK, toP) => {
+    if (!edgePos.has(fromK)) edgePos.set(fromK, fromP);
+    if (!edgePos.has(toK)) edgePos.set(toK, toP);
+    nextEdge.set(fromK, toK);
+  };
+
+  for (let y = 0; y < height - 1; y++) {
+    const row0 = y * width;
+    const row1 = (y + 1) * width;
+    for (let x = 0; x < width - 1; x++) {
+      const vTL = field[row0 + x];
+      const vTR = field[row0 + x + 1];
+      const vBR = field[row1 + x + 1];
+      const vBL = field[row1 + x];
+
+      const code =
+        (vTL > iso ? 8 : 0) |
+        (vTR > iso ? 4 : 0) |
+        (vBR > iso ? 2 : 0) |
+        (vBL > iso ? 1 : 0);
+
+      if (code === 0 || code === 15) continue;
+
+      switch (code) {
+        case 1:
+          addSeg(vKey(x, y), vPoint(x, y), hKey(x, y + 1), hPoint(x, y + 1));
+          break;
+        case 2:
+          addSeg(hKey(x, y + 1), hPoint(x, y + 1), vKey(x + 1, y), vPoint(x + 1, y));
+          break;
+        case 3:
+          addSeg(vKey(x, y), vPoint(x, y), vKey(x + 1, y), vPoint(x + 1, y));
+          break;
+        case 4:
+          addSeg(vKey(x + 1, y), vPoint(x + 1, y), hKey(x, y), hPoint(x, y));
+          break;
+        case 5: {
+          const center = 0.25 * (vTL + vTR + vBR + vBL);
+          const kT = hKey(x, y);
+          const pT = hPoint(x, y);
+          const kR = vKey(x + 1, y);
+          const pR = vPoint(x + 1, y);
+          const kB = hKey(x, y + 1);
+          const pB = hPoint(x, y + 1);
+          const kL = vKey(x, y);
+          const pL = vPoint(x, y);
+          if (center > iso) {
+            addSeg(kL, pL, kT, pT);
+            addSeg(kR, pR, kB, pB);
+          } else {
+            addSeg(kR, pR, kT, pT);
+            addSeg(kL, pL, kB, pB);
+          }
+          break;
+        }
+        case 6:
+          addSeg(hKey(x, y + 1), hPoint(x, y + 1), hKey(x, y), hPoint(x, y));
+          break;
+        case 7:
+          addSeg(vKey(x, y), vPoint(x, y), hKey(x, y), hPoint(x, y));
+          break;
+        case 8:
+          addSeg(hKey(x, y), hPoint(x, y), vKey(x, y), vPoint(x, y));
+          break;
+        case 9:
+          addSeg(hKey(x, y), hPoint(x, y), hKey(x, y + 1), hPoint(x, y + 1));
+          break;
+        case 10: {
+          const center = 0.25 * (vTL + vTR + vBR + vBL);
+          const kT = hKey(x, y);
+          const pT = hPoint(x, y);
+          const kR = vKey(x + 1, y);
+          const pR = vPoint(x + 1, y);
+          const kB = hKey(x, y + 1);
+          const pB = hPoint(x, y + 1);
+          const kL = vKey(x, y);
+          const pL = vPoint(x, y);
+          if (center > iso) {
+            addSeg(kT, pT, kR, pR);
+            addSeg(kB, pB, kL, pL);
+          } else {
+            addSeg(kT, pT, kL, pL);
+            addSeg(kB, pB, kR, pR);
+          }
+          break;
+        }
+        case 11:
+          addSeg(hKey(x, y), hPoint(x, y), vKey(x + 1, y), vPoint(x + 1, y));
+          break;
+        case 12:
+          addSeg(vKey(x + 1, y), vPoint(x + 1, y), vKey(x, y), vPoint(x, y));
+          break;
+        case 13:
+          addSeg(vKey(x + 1, y), vPoint(x + 1, y), hKey(x, y + 1), hPoint(x, y + 1));
+          break;
+        case 14:
+          addSeg(hKey(x, y + 1), hPoint(x, y + 1), vKey(x, y), vPoint(x, y));
+          break;
+        default:
+          break;
+      }
+    }
+  }
+
+  const visited = new Set();
+  const loops = [];
+  for (const startKey of nextEdge.keys()) {
+    if (visited.has(startKey)) continue;
+    const pts = [];
+    let cur = startKey;
+    while (cur !== undefined && !visited.has(cur)) {
+      visited.add(cur);
+      const p = edgePos.get(cur);
+      if (p) pts.push(p);
+      cur = nextEdge.get(cur);
+    }
+    if (cur === startKey && pts.length >= 4) {
+      loops.push(pts);
+    }
+  }
+
+  return loops;
+}
+
+function pointSegDistSq(p, a, b) {
+  const dx = b[0] - a[0];
+  const dy = b[1] - a[1];
+  const lenSq = dx * dx + dy * dy;
+  if (lenSq < 1e-12) {
+    const ex = p[0] - a[0];
+    const ey = p[1] - a[1];
+    return ex * ex + ey * ey;
+  }
+  const t = clamp01(((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / lenSq);
+  const projX = a[0] + t * dx;
+  const projY = a[1] + t * dy;
+  const ex = p[0] - projX;
+  const ey = p[1] - projY;
+  return ex * ex + ey * ey;
+}
+
+function simplifyOpenDP(pts, eps) {
+  const n = pts.length;
+  if (n <= 2) return pts.slice();
+  const epsSq = eps * eps;
+  const keep = new Uint8Array(n);
+  keep[0] = 1;
+  keep[n - 1] = 1;
+
+  const stack = [[0, n - 1]];
+  while (stack.length > 0) {
+    const [start, end] = stack.pop();
+    let maxDistSq = -1;
+    let maxIdx = -1;
+    const a = pts[start];
+    const b = pts[end];
+    for (let i = start + 1; i < end; i++) {
+      const dSq = pointSegDistSq(pts[i], a, b);
+      if (dSq > maxDistSq) {
+        maxDistSq = dSq;
+        maxIdx = i;
+      }
+    }
+    if (maxIdx !== -1 && maxDistSq > epsSq) {
+      keep[maxIdx] = 1;
+      stack.push([start, maxIdx], [maxIdx, end]);
+    }
+  }
+
+  const out = [];
+  for (let i = 0; i < n; i++) {
+    if (keep[i]) out.push(pts[i]);
+  }
+  return out;
+}
+
+function simplifyClosedLoopDP(pts, eps = 0.9) {
+  const n = pts.length;
+  if (n <= 4) return pts.slice();
+
+  let cx = 0;
+  let cy = 0;
+  for (let i = 0; i < n; i++) {
+    cx += pts[i][0];
+    cy += pts[i][1];
+  }
+  cx /= n;
+  cy /= n;
+
+  let idxA = 0;
+  let maxDistA = -1;
+  for (let i = 0; i < n; i++) {
+    const dx = pts[i][0] - cx;
+    const dy = pts[i][1] - cy;
+    const d = dx * dx + dy * dy;
+    if (d > maxDistA) {
+      maxDistA = d;
+      idxA = i;
+    }
+  }
+
+  let idxB = idxA;
+  let maxDistB = -1;
+  for (let i = 0; i < n; i++) {
+    const dx = pts[i][0] - pts[idxA][0];
+    const dy = pts[i][1] - pts[idxA][1];
+    const d = dx * dx + dy * dy;
+    if (d > maxDistB) {
+      maxDistB = d;
+      idxB = i;
+    }
+  }
+
+  if (idxA === idxB) return pts.slice();
+
+  const chain1 = [];
+  for (let i = idxA; ; i = (i + 1) % n) {
+    chain1.push(pts[i]);
+    if (i === idxB) break;
+  }
+  const chain2 = [];
+  for (let i = idxB; ; i = (i + 1) % n) {
+    chain2.push(pts[i]);
+    if (i === idxA) break;
+  }
+
+  const s1 = simplifyOpenDP(chain1, eps);
+  const s2 = simplifyOpenDP(chain2, eps);
+  const out = [];
+  for (let i = 0; i < s1.length - 1; i++) out.push(s1[i]);
+  for (let i = 0; i < s2.length - 1; i++) out.push(s2[i]);
+  return out;
+}
+
+/**
+ * Clamped-distance Chaikin corner-cutting: applies full classic 0.25/0.75 quadratic B-spline
+ * smoothing on curved segments while preserving straight CJK strokes with crisp micro-rounded corners.
+ */
+function smoothClosedLoopChaikin(pts, passes = 2, maxCuts = [3.0, 1.8]) {
+  let cur = pts;
+  for (let p = 0; p < passes; p++) {
+    const n = cur.length;
+    if (n < 3) break;
+    const maxCut = maxCuts[p] != null ? maxCuts[p] : 1.8;
+    const next = [];
+    for (let i = 0; i < n; i++) {
+      const a = cur[i];
+      const b = cur[(i + 1) % n];
+      const dx = b[0] - a[0];
+      const dy = b[1] - a[1];
+      const len = Math.hypot(dx, dy);
+      if (len < 1e-6) continue;
+      const t = Math.min(0.25, maxCut / len);
+      next.push([a[0] + dx * t, a[1] + dy * t]);
+      next.push([b[0] - dx * t, b[1] - dy * t]);
+    }
+    cur = next;
+  }
+  return cur;
+}
+
+function sanitizeContourLoop(rawPts, minDist = 0.0025) {
+  let pts = dedupeNearbyPoints(rawPts, minDist);
+  for (let pass = 0; pass < 4 && pts.length >= 3; pass++) {
+    const next = [];
+    const n = pts.length;
+    let removed = false;
+    for (let i = 0; i < n; i++) {
+      const prev = pts[(i - 1 + n) % n];
+      const curr = pts[i];
+      const after = pts[(i + 1) % n];
+      const v1x = curr[0] - prev[0];
+      const v1y = curr[1] - prev[1];
+      const v2x = after[0] - curr[0];
+      const v2y = after[1] - curr[1];
+      const l1 = Math.hypot(v1x, v1y);
+      const l2 = Math.hypot(v2x, v2y);
+      if (l1 < minDist * 0.5 || l2 < minDist * 0.5) {
+        removed = true;
+        continue;
+      }
+      const dot = (v1x * v2x + v1y * v2y) / (l1 * l2);
+      const cross = Math.abs(v1x * v2y - v1y * v2x) / (l1 * l2);
+      // Drop redundant strictly collinear midpoints or 180° zero-area hairpin spikes
+      if ((cross < 1e-4 && dot > 0.9999) || dot < -0.992) {
+        removed = true;
+        continue;
+      }
+      next.push(curr);
+    }
+    pts = dedupeNearbyPoints(next, minDist);
+    if (!removed) break;
+  }
+  return pts;
+}
+
+function pointInPolygon(px, py, poly) {
+  let inside = false;
+  const n = poly.length;
+  for (let i = 0, j = n - 1; i < n; j = i++) {
+    const xi = poly[i][0];
+    const yi = poly[i][1];
+    const xj = poly[j][0];
+    const yj = poly[j][1];
+    const intersects = (yi > py) !== (yj > py) && px < ((xj - xi) * (py - yi)) / (yj - yi) + xi;
+    if (intersects) inside = !inside;
+  }
+  return inside;
+}
+
+function buildNestedShapesFromContours(loops) {
+  const metas = [];
+  for (let i = 0; i < loops.length; i++) {
+    const pts = loops[i];
+    if (pts.length < 3) continue;
+    let minX = Infinity;
+    let maxX = -Infinity;
+    let minY = Infinity;
+    let maxY = -Infinity;
+    let perimeter = 0;
+    for (let k = 0; k < pts.length; k++) {
+      const p = pts[k];
+      const q = pts[(k + 1) % pts.length];
+      if (p[0] < minX) minX = p[0];
+      if (p[0] > maxX) maxX = p[0];
+      if (p[1] < minY) minY = p[1];
+      if (p[1] > maxY) maxY = p[1];
+      perimeter += Math.hypot(q[0] - p[0], q[1] - p[1]);
+    }
+    const absArea = Math.abs(signedArea(pts));
+    if (absArea < 1e-6) continue;
+    metas.push({
+      pts,
+      minX,
+      maxX,
+      minY,
+      maxY,
+      width: maxX - minX,
+      height: maxY - minY,
+      absArea,
+      perimeter,
+    });
+  }
+
+  const m = metas.length;
+  const enclosing = Array.from({ length: m }, () => []);
+
+  for (let i = 0; i < m; i++) {
+    const inner = metas[i];
+    const n = inner.pts.length;
+    const s0 = inner.pts[0];
+    const s1 = inner.pts[Math.floor(n / 3)];
+    const s2 = inner.pts[Math.floor((2 * n) / 3)];
+
+    for (let j = 0; j < m; j++) {
+      if (i === j) continue;
+      const outer = metas[j];
+      if (outer.absArea <= inner.absArea) continue;
+      if (
+        inner.minX < outer.minX - 1e-4 ||
+        inner.maxX > outer.maxX + 1e-4 ||
+        inner.minY < outer.minY - 1e-4 ||
+        inner.maxY > outer.maxY + 1e-4
+      ) {
+        continue;
+      }
+      let hits = 0;
+      if (pointInPolygon(s0[0], s0[1], outer.pts)) hits++;
+      if (pointInPolygon(s1[0], s1[1], outer.pts)) hits++;
+      if (pointInPolygon(s2[0], s2[1], outer.pts)) hits++;
+      if (hits >= 2) {
+        enclosing[i].push(j);
+      }
+    }
+  }
+
+  const depth = new Int32Array(m);
+  const parentIdx = new Int32Array(m).fill(-1);
+  for (let i = 0; i < m; i++) {
+    depth[i] = enclosing[i].length;
+  }
+
+  for (let i = 0; i < m; i++) {
+    if (depth[i] === 0) continue;
+    let bestParent = -1;
+    let bestArea = Infinity;
+    for (let k = 0; k < enclosing[i].length; k++) {
+      const cand = enclosing[i][k];
+      if (depth[cand] === depth[i] - 1 && metas[cand].absArea < bestArea) {
+        bestArea = metas[cand].absArea;
+        bestParent = cand;
+      }
+    }
+    if (bestParent === -1) {
+      for (let k = 0; k < enclosing[i].length; k++) {
+        const cand = enclosing[i][k];
+        if (metas[cand].absArea < bestArea) {
+          bestArea = metas[cand].absArea;
+          bestParent = cand;
+        }
+      }
+    }
+    parentIdx[i] = bestParent;
+  }
+
+  // Skip micro-holes whose min dim < 0.020 or hydraulic radius < 0.008 (would invert under bevelSize 0.0065)
+  const skippedHole = new Uint8Array(m);
+  for (let i = 0; i < m; i++) {
+    if (depth[i] % 2 === 1) {
+      const meta = metas[i];
+      const minDim = Math.min(meta.width, meta.height);
+      const hydraulicR = meta.perimeter > 1e-6 ? (2 * meta.absArea) / meta.perimeter : 0;
+      if (minDim < 0.020 || hydraulicR < 0.008) {
+        skippedHole[i] = 1;
+      }
+    }
+  }
+
+  const shapeMap = new Map();
+  for (let i = 0; i < m; i++) {
+    if (depth[i] % 2 !== 0) continue;
+    if (depth[i] > 0 && parentIdx[i] >= 0 && skippedHole[parentIdx[i]]) continue;
+    const ccw = ensureWinding(metas[i].pts, true);
+    shapeMap.set(i, pointsToShape(ccw));
+  }
+
+  for (let i = 0; i < m; i++) {
+    if (depth[i] % 2 !== 1 || skippedHole[i]) continue;
+    const pIdx = parentIdx[i];
+    const parentShape = shapeMap.get(pIdx);
+    if (!parentShape) continue;
+    const cw = ensureWinding(metas[i].pts, false);
+    parentShape.holes.push(pointsToPath(cw));
+  }
+
+  return Array.from(shapeMap.values());
+}
+
+function sanitizeGeometryFinite(geo) {
+  const pos = geo.attributes.position;
+  if (pos) {
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i);
+      const y = pos.getY(i);
+      const z = pos.getZ(i);
+      if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(z)) {
+        pos.setXYZ(i, Number.isFinite(x) ? x : 0, Number.isFinite(y) ? y : 0, Number.isFinite(z) ? z : 0);
+      }
+    }
+    pos.needsUpdate = true;
+  }
+  const norm = geo.attributes.normal;
+  if (norm) {
+    for (let i = 0; i < norm.count; i++) {
+      const nx = norm.getX(i);
+      const ny = norm.getY(i);
+      const nz = norm.getZ(i);
+      if (!Number.isFinite(nx) || !Number.isFinite(ny) || !Number.isFinite(nz)) {
+        norm.setXYZ(i, 0, 0, 1);
+      }
+    }
+    norm.needsUpdate = true;
+  }
+}
+
+/**
+ * Bakes a single merged 3D sculpted Liquid Glass geometry for CJK titles (e.g. "距离下班").
+ * Rasterizes each character onto a crisp 360x360 Canvas2D at Regular 400 weight (elevated to
+ * sleek Cupertino semibold by bevelSize 0.0065), extracts smooth closed vector contours via
+ * Marching Squares + Douglas-Peucker + 2-pass clamped Chaikin smoothing + exact even-odd
+ * hole nesting, extrudes with smooth beveled titanium-glass rims, and normalizes bottom to y = 0.
+ */
+function bakeCjkTitleGeometry(text = '距离下班') {
+  const chars = Array.from(text);
+  const size = 360;
+  const font =
+    '400 270px "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", sans-serif';
+
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+
+  ctx.font = font;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'alphabetic';
+  const wholeMetrics = ctx.measureText(text);
+  const hasBoxMetrics =
+    Number.isFinite(wholeMetrics.actualBoundingBoxAscent) &&
+    Number.isFinite(wholeMetrics.actualBoundingBoxDescent) &&
+    wholeMetrics.actualBoundingBoxAscent + wholeMetrics.actualBoundingBoxDescent > 20;
+  let drawY = size * 0.5;
+  if (hasBoxMetrics) {
+    drawY =
+      size * 0.5 +
+      (wholeMetrics.actualBoundingBoxAscent - wholeMetrics.actualBoundingBoxDescent) * 0.5;
+  } else {
+    ctx.textBaseline = 'middle';
+  }
+
+  const field = new Float32Array(size * size);
+  const charPixelLoops = [];
+  let globalMinY = Infinity;
+  let globalMaxY = -Infinity;
+
+  for (let c = 0; c < chars.length; c++) {
+    const ch = chars[c];
+    ctx.clearRect(0, 0, size, size);
+    ctx.font = font;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = hasBoxMetrics ? 'alphabetic' : 'middle';
+    ctx.fillStyle = '#ffffff';
+    ctx.fillText(ch, size * 0.5, drawY);
+
+    const imgData = ctx.getImageData(0, 0, size, size).data;
+    field.fill(0);
+    for (let y = 2; y < size - 2; y++) {
+      const row = y * size;
+      for (let x = 2; x < size - 2; x++) {
+        field[row + x] = imgData[(row + x) * 4 + 3] / 255;
+      }
+    }
+
+    const rawLoops = extractMarchingSquaresContours(field, size, size, 132.5 / 255);
+    const processed = [];
+
+    for (let i = 0; i < rawLoops.length; i++) {
+      const raw = rawLoops[i];
+      if (Math.abs(signedArea(raw)) < 18) continue;
+      const simplified = simplifyClosedLoopDP(raw, 0.85);
+      if (simplified.length < 3 || Math.abs(signedArea(simplified)) < 18) continue;
+      const smoothed = smoothClosedLoopChaikin(simplified, 2, [2.4, 1.4]);
+      if (smoothed.length < 3) continue;
+
+      // Convert canvas Y-down into 3D Y-up pixel space
+      const flipped = new Array(smoothed.length);
+      for (let k = 0; k < smoothed.length; k++) {
+        const px = smoothed[k][0];
+        const py = size - smoothed[k][1];
+        if (py < globalMinY) globalMinY = py;
+        if (py > globalMaxY) globalMaxY = py;
+        flipped[k] = [px, py];
+      }
+      processed.push(flipped);
+    }
+
+    charPixelLoops.push(processed);
+  }
+
+  const globalH =
+    Number.isFinite(globalMaxY - globalMinY) && globalMaxY - globalMinY > 10
+      ? globalMaxY - globalMinY
+      : 200;
+  const globalMidY =
+    Number.isFinite(globalMinY) && Number.isFinite(globalMaxY)
+      ? (globalMinY + globalMaxY) * 0.5
+      : size * 0.5;
+  const invScale = 1.0 / globalH;
+  const minNormArea = 18 * invScale * invScale;
+
+  const glyphTemplates = [];
+  for (let c = 0; c < charPixelLoops.length; c++) {
+    const loopsPx = charPixelLoops[c];
+    let charMinX = Infinity;
+    let charMaxX = -Infinity;
+    for (let i = 0; i < loopsPx.length; i++) {
+      const pts = loopsPx[i];
+      for (let k = 0; k < pts.length; k++) {
+        if (pts[k][0] < charMinX) charMinX = pts[k][0];
+        if (pts[k][0] > charMaxX) charMaxX = pts[k][0];
+      }
+    }
+    const charMidX =
+      Number.isFinite(charMinX) && Number.isFinite(charMaxX)
+        ? (charMinX + charMaxX) * 0.5
+        : size * 0.5;
+
+    const normLoops = [];
+    for (let i = 0; i < loopsPx.length; i++) {
+      const src = loopsPx[i];
+      const scaled = new Array(src.length);
+      for (let k = 0; k < src.length; k++) {
+        scaled[k] = [(src[k][0] - charMidX) * invScale, (src[k][1] - globalMidY) * invScale];
+      }
+      const clean = sanitizeContourLoop(scaled, 0.002);
+      if (clean.length >= 3 && Math.abs(signedArea(clean)) >= minNormArea) {
+        normLoops.push(clean);
+      }
+    }
+
+    let shapes = buildNestedShapesFromContours(normLoops);
+    if (shapes.length === 0) {
+      // Safe fallback bar if font rasterizer ever returns an empty glyph
+      shapes = [makeRoundedSquareShape(0.38, 0.06, 6)];
+    }
+
+    const geo = new THREE.ExtrudeGeometry(shapes, CJK_EXTRUDE_OPTS);
+    geo.computeBoundingBox();
+    const bb = geo.boundingBox;
+    const cx = (bb.min.x + bb.max.x) * 0.5;
+    const cz = (bb.min.z + bb.max.z) * 0.5;
+    geo.translate(-cx, 0, -cz);
+    geo.computeVertexNormals();
+    sanitizeGeometryFinite(geo);
+
+    glyphTemplates.push({
+      geo,
+      width: Math.max(0.2, bb.max.x - bb.min.x),
+    });
+  }
+
+  const letterGap = 0.26;
+  let totalW = 0;
+  for (let i = 0; i < glyphTemplates.length; i++) {
+    totalW += glyphTemplates[i].width;
+    if (i > 0) totalW += letterGap;
+  }
+
+  const parts = [];
+  let cursorX = -totalW * 0.5;
+  for (let i = 0; i < glyphTemplates.length; i++) {
+    const tpl = glyphTemplates[i];
+    const placed = tpl.geo.clone();
+    placed.translate(cursorX + tpl.width * 0.5, 0, 0);
+    parts.push(placed);
+    cursorX += tpl.width + letterGap;
+    tpl.geo.dispose();
+  }
+
+  const merged = mergeSimpleGeometries(parts);
+  sanitizeGeometryFinite(merged);
+  merged.computeBoundingBox();
+  const mbb = merged.boundingBox;
+  // Normalize cleanly so bottom rests at y = 0 and X/Z are centered on 0
+  merged.translate(-(mbb.min.x + mbb.max.x) * 0.5, -mbb.min.y, -(mbb.min.z + mbb.max.z) * 0.5);
+  merged.computeBoundingBox();
+  merged.computeBoundingSphere();
+  return merged;
+}
+
 /* ============================================================================
    STAGE 4: Smooth Sculpted 3D Apple Geometries (Whole, Half, Giant Wedge, Leaf)
 ============================================================================ */
@@ -2492,7 +3169,8 @@ function bakeHolidayGeometries() {
    MAIN ASYNC BAKER (4 Smooth requestAnimationFrame-Yielded Stages)
 ============================================================================ */
 
-export async function bakeStudioAssets(renderer, onProgress) {
+export async function bakeStudioAssets(renderer, onProgress, options = {}) {
+  const titleVariant = options && options.titleVariant === 'offwork' ? 'offwork' : 'submission';
   const report = (ratio, label) => {
     if (typeof onProgress === 'function') {
       onProgress(clamp01(ratio), label);
@@ -2518,7 +3196,8 @@ export async function bakeStudioAssets(renderer, onProgress) {
 
   // Stage 3: Smooth Rounded Beveled 3D SF-Pro Digit & Title Geometries
   const digitGeometries = bakeDigitGeometries();
-  const titleGeo = bakeTitleGeometry();
+  const titleGeo =
+    titleVariant === 'offwork' ? bakeCjkTitleGeometry('距离下班') : bakeTitleGeometry();
   report(0.80, 'Sculpting 3D Liquid Glass typography…');
   await yieldFrame();
 

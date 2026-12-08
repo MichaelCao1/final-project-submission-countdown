@@ -28,6 +28,11 @@ export const TARGET_MINUTE = 0;
 export const WINDOW_START_MONTH_INDEX = 11; // December (0-indexed)
 export const WINDOW_START_DAY = 8;
 
+export const OFFWORK_START_HOUR = 9;
+export const OFFWORK_START_MINUTE = 0;
+export const OFFWORK_TARGET_HOUR = 19;
+export const OFFWORK_TARGET_MINUTE = 30;
+
 export const BAR_CONFIG = Object.freeze({
   centerY: -0.78,
   radius: 0.24,
@@ -151,6 +156,103 @@ export function computeCountdown(nowMs = Date.now(), bonusTimeMs = 0) {
   let statusLabel;
   if (isReached) {
     statusLabel = 'Final Submission time reached';
+  } else if (hrs === 0 && mins < 10) {
+    statusLabel = `${mins > 0 ? mins + 'm ' : ''}${secs}s remaining`;
+  } else if (hrs === 0) {
+    statusLabel = `${mins}m remaining · ${progressPct.toFixed(1)}%`;
+  } else {
+    statusLabel = `${hrs}h ${mins}m remaining · ${progressPct.toFixed(1)}%`;
+  }
+
+  return {
+    hrs,
+    mins,
+    secs,
+    hStr,
+    mStr,
+    sStr,
+    remainingMs,
+    elapsedMs,
+    bonusTimeMs: bonus,
+    progressRatio,
+    progressPct,
+    isFinalHour,
+    isReached,
+    dateLabel,
+    clockLabel,
+    statusLabel,
+  };
+}
+
+/**
+ * Computes daily countdown to today's 19:30:00.000 local time + optional bonusTimeMs
+ * (e.g. +60_000 ms from a popped Christmas Gift Box, which adds +1 full minute
+ * cleanly to hrs/mins/secs AND shifts progressRatio/progressPct accordingly).
+ * Progress spans today's 09:00:00 -> 19:30:00 (+ bonusTimeMs), a 10.5-hour workday window.
+ * @param {number|Date} [nowMs=Date.now()]
+ * @param {number} [bonusTimeMs=0]
+ */
+export function computeOffworkCountdown(nowMs = Date.now(), bonusTimeMs = 0) {
+  const ms =
+    nowMs instanceof Date
+      ? nowMs.getTime()
+      : Number.isFinite(nowMs)
+        ? nowMs
+        : Date.now();
+
+  const bonus = Number.isFinite(bonusTimeMs) ? Math.max(0, bonusTimeMs) : 0;
+
+  const now = new Date(ms);
+  const year = now.getFullYear();
+  const month = now.getMonth();
+  const day = now.getDate();
+
+  const startOfWindowMs = new Date(
+    year,
+    month,
+    day,
+    OFFWORK_START_HOUR,
+    OFFWORK_START_MINUTE,
+    0,
+    0
+  ).getTime();
+  const baseTargetMs = new Date(
+    year,
+    month,
+    day,
+    OFFWORK_TARGET_HOUR,
+    OFFWORK_TARGET_MINUTE,
+    0,
+    0
+  ).getTime();
+  const effectiveTargetMs = baseTargetMs + bonus;
+
+  const totalWindowMs = Math.max(1, effectiveTargetMs - startOfWindowMs);
+  const rawRemainingMs = effectiveTargetMs - ms;
+  const isReached = rawRemainingMs <= 0;
+  const remainingMs = Math.max(0, rawRemainingMs);
+  const elapsedMs = clamp(ms - startOfWindowMs, 0, totalWindowMs);
+
+  const progressRatio = clamp((ms - startOfWindowMs) / totalWindowMs, 0, 1);
+  const progressPct = progressRatio * 100;
+
+  const totalSec = isReached ? 0 : Math.ceil(remainingMs / 1000);
+  const hrs = Math.floor(totalSec / 3600);
+  const mins = Math.floor((totalSec % 3600) / 60);
+  const secs = totalSec % 60;
+
+  const hStr = pad2(Math.min(99, hrs));
+  const mStr = pad2(mins);
+  const sStr = pad2(secs);
+
+  const isFinalHour = !isReached && remainingMs <= 3600 * 1000;
+
+  const dateLabel = `${MONTHS_SHORT[month]} ${day}, ${year} · ${WEEKDAYS_SHORT[now.getDay()]}`;
+  const clockLabel = `${pad2(now.getHours())}:${pad2(now.getMinutes())}:${pad2(now.getSeconds())}`;
+
+  let statusLabel;
+  if (isReached) {
+    statusLabel = 'Off work!';
   } else if (hrs === 0 && mins < 10) {
     statusLabel = `${mins > 0 ? mins + 'm ' : ''}${secs}s remaining`;
   } else if (hrs === 0) {

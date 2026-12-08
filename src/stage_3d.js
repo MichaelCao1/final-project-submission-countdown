@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { BAR_CONFIG, evaluateTreeIdlePulse } from './countdown_math.js?v=20261208-4';
+import { BAR_CONFIG, evaluateTreeIdlePulse } from './countdown_math.js?v=20261208-5';
 
 /**
  * Full 3D Cupertino Obsidian Dark Liquid Glass Holiday Stage:
@@ -188,7 +188,8 @@ const PARTICLES_FRAG = /* glsl */ `
    MAIN STAGE BUILDER (Obsidian Dark Pro Studio Only)
 ============================================================================ */
 
-export function createStage3D(scene, bakedAssets) {
+export function createStage3D(scene, bakedAssets, options = {}) {
+  const isOffworkTitle = Boolean(options && options.titleVariant === 'offwork');
   const disposables = [];
   const track = (item) => {
     disposables.push(item);
@@ -213,10 +214,10 @@ export function createStage3D(scene, bakedAssets) {
   // Portrait elevation & heroic scale state
   const barCenterX = (BAR_CONFIG.barLeftX + BAR_CONFIG.barRightX) * 0.5; // -0.40
   const portraitClockX = 0.22;
-  const desktopTitleY = 0.82;
-  const portraitTitleY = 1.00;
-  const desktopTitleScale = 0.218;
-  const portraitTitleScale = 0.355;
+  const desktopTitleY = isOffworkTitle ? 0.86 : 0.82;
+  const portraitTitleY = isOffworkTitle ? 1.04 : 1.00;
+  const desktopTitleScale = isOffworkTitle ? 0.43 : 0.218;
+  const portraitTitleScale = isOffworkTitle ? 0.62 : 0.355;
   let isPortraitMode = false;
   let clockXCurrent = barCenterX;
   let clockXTarget = barCenterX;
@@ -625,9 +626,11 @@ export function createStage3D(scene, bakedAssets) {
   let colonTargetDim = 0.0;
   let colonSmoothDim = 0.0;
 
-  // 2B. 3D Sculpted Liquid Glass "FINAL / SUBMISSION" Hero Title (same PBR titanium-glass lighting + subtle optical light-sweep)
+  // 2B. 3D Sculpted Liquid Glass Hero Title (same PBR titanium-glass lighting + subtle optical light-sweep)
   const titleShaderUniforms = {
     uTime: { value: 0 },
+    uSweepHalfSpan: { value: isOffworkTitle ? 4.0 : 5.8 },
+    uSweepSharpness: { value: isOffworkTitle ? 1.10 : 0.72 },
   };
   const titleMat = track(
     new THREE.MeshPhysicalMaterial({
@@ -646,6 +649,8 @@ export function createStage3D(scene, bakedAssets) {
   );
   titleMat.onBeforeCompile = (shader) => {
     shader.uniforms.uTime = titleShaderUniforms.uTime;
+    shader.uniforms.uSweepHalfSpan = titleShaderUniforms.uSweepHalfSpan;
+    shader.uniforms.uSweepSharpness = titleShaderUniforms.uSweepSharpness;
     shader.vertexShader = shader.vertexShader
       .replace(
         '#include <common>',
@@ -667,6 +672,8 @@ export function createStage3D(scene, bakedAssets) {
         /* glsl */ `
         #include <common>
         uniform float uTime;
+        uniform float uSweepHalfSpan;
+        uniform float uSweepSharpness;
         varying vec3 vTitleLocalPos;
         `
       )
@@ -675,8 +682,8 @@ export function createStage3D(scene, bakedAssets) {
         /* glsl */ `
         #include <emissivemap_fragment>
         float tSweepPhase = fract(uTime * 0.28);
-        float tSweepX = mix(-5.8, 5.8, tSweepPhase);
-        float tDiag = (vTitleLocalPos.x - vTitleLocalPos.y * 0.34 - tSweepX) * 0.72;
+        float tSweepX = mix(-uSweepHalfSpan, uSweepHalfSpan, tSweepPhase);
+        float tDiag = (vTitleLocalPos.x - vTitleLocalPos.y * 0.34 - tSweepX) * uSweepSharpness;
         float tSweepBand = exp(-(tDiag * tDiag));
         totalEmissiveRadiance += vec3(0.46, 0.72, 1.0) * (tSweepBand * 0.40);
         `
@@ -1819,7 +1826,9 @@ export function createStage3D(scene, bakedAssets) {
     const titleH =
       bakedAssets.titleGeo && bakedAssets.titleGeo.boundingBox
         ? bakedAssets.titleGeo.boundingBox.max.y
-        : 2.42;
+        : isOffworkTitle
+          ? 1.02
+          : 2.42;
     return clockYCurrent + (titleYCurrent + titleH * titleScaleCurrent) * clockScaleCurrent;
   }
 

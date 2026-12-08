@@ -23,8 +23,13 @@ import {
   TARGET_MINUTE,
   WINDOW_START_MONTH_INDEX,
   WINDOW_START_DAY,
+  OFFWORK_START_HOUR,
+  OFFWORK_START_MINUTE,
+  OFFWORK_TARGET_HOUR,
+  OFFWORK_TARGET_MINUTE,
   BAR_CONFIG,
   computeCountdown,
+  computeOffworkCountdown,
   rollTreeDrop,
   computeComboTier,
   planEvictions,
@@ -532,4 +537,196 @@ test('evaluateTreeIdlePulse: inactive before 30s, subtle pop then shrink every 1
   assert.equal(repeatPop, reusable);
   assert.equal(repeatPop.active, true);
   assert.ok(repeatPop.scaleY > 1.055);
+});
+
+test('computeOffworkCountdown: exported constants, before 09:00 clamp, daytime 14:15 (50%) & 17:58', () => {
+  assert.equal(OFFWORK_START_HOUR, 9);
+  assert.equal(OFFWORK_START_MINUTE, 0);
+  assert.equal(OFFWORK_TARGET_HOUR, 19);
+  assert.equal(OFFWORK_TARGET_MINUTE, 30);
+
+  // Before 09:00: 08:30:00 -> progressRatio clamped at 0, 11:00:00 remaining
+  const beforeWork = computeOffworkCountdown(localMs(2026, 12, 8, 8, 30, 0, 0));
+  assert.equal(beforeWork.hrs, 11);
+  assert.equal(beforeWork.mins, 0);
+  assert.equal(beforeWork.secs, 0);
+  assert.equal(beforeWork.hStr, '11');
+  assert.equal(beforeWork.mStr, '00');
+  assert.equal(beforeWork.sStr, '00');
+  assert.equal(beforeWork.elapsedMs, 0);
+  assert.equal(beforeWork.progressRatio, 0);
+  assert.equal(beforeWork.progressPct, 0);
+  assert.equal(beforeWork.isFinalHour, false);
+  assert.equal(beforeWork.isReached, false);
+  assert.equal(beforeWork.clockLabel, '08:30:00');
+  assert.equal(beforeWork.dateLabel, 'Dec 8, 2026 · Tue');
+  assert.match(beforeWork.statusLabel, /11h 0m remaining/);
+
+  // Exact start of window 09:00:00 -> 10:30:00 remaining, 0% progress
+  const atStart = computeOffworkCountdown(localMs(2026, 12, 8, 9, 0, 0, 0));
+  assert.equal(atStart.hStr, '10');
+  assert.equal(atStart.mStr, '30');
+  assert.equal(atStart.sStr, '00');
+  assert.equal(atStart.progressRatio, 0);
+  assert.equal(atStart.progressPct, 0);
+
+  // Exact midpoint 14:15:00 -> 5h15m elapsed / 10h30m total = 50% progress, 05:15:00 remaining
+  const midday = computeOffworkCountdown(localMs(2026, 12, 8, 14, 15, 0, 0));
+  assert.equal(midday.hrs, 5);
+  assert.equal(midday.mins, 15);
+  assert.equal(midday.secs, 0);
+  assert.equal(midday.hStr, '05');
+  assert.equal(midday.mStr, '15');
+  assert.equal(midday.sStr, '00');
+  assert.equal(midday.bonusTimeMs, 0);
+  assert.equal(midday.isFinalHour, false);
+  assert.equal(midday.isReached, false);
+  assert.ok(Math.abs(midday.progressRatio - 0.5) < 1e-9);
+  assert.ok(Math.abs(midday.progressPct - 50) < 1e-6);
+  assert.equal(midday.clockLabel, '14:15:00');
+  assert.match(midday.statusLabel, /5h 15m remaining · 50\.0%/);
+
+  // Late afternoon 17:58:00 -> 01:32:00 remaining, 538/630 progress
+  const lateAfternoon = computeOffworkCountdown(localMs(2026, 12, 8, 17, 58, 0, 0));
+  assert.equal(lateAfternoon.hrs, 1);
+  assert.equal(lateAfternoon.mins, 32);
+  assert.equal(lateAfternoon.secs, 0);
+  assert.equal(lateAfternoon.hStr, '01');
+  assert.equal(lateAfternoon.mStr, '32');
+  assert.equal(lateAfternoon.sStr, '00');
+  assert.equal(lateAfternoon.isFinalHour, false);
+  assert.equal(lateAfternoon.isReached, false);
+  assert.ok(Math.abs(lateAfternoon.progressRatio - 538 / 630) < 1e-9);
+  assert.equal(lateAfternoon.clockLabel, '17:58:00');
+  assert.match(lateAfternoon.statusLabel, /1h 32m remaining/);
+});
+
+test('computeOffworkCountdown: +60_000ms bonus adds +1 min, lowers progressRatio, and reverts cleanly', () => {
+  const now = localMs(2026, 12, 8, 17, 58, 0, 0);
+  const base = computeOffworkCountdown(now, 0);
+  const boosted = computeOffworkCountdown(now, GIFT_BONUS_MS);
+  const reverted = computeOffworkCountdown(now, 0);
+
+  assert.equal(boosted.bonusTimeMs, 60000);
+  assert.equal(boosted.remainingMs - base.remainingMs, 60000);
+  assert.equal(boosted.hrs, 1);
+  assert.equal(boosted.mins, 33);
+  assert.equal(boosted.secs, 0);
+  assert.equal(boosted.hStr, '01');
+  assert.equal(boosted.mStr, '33');
+  assert.equal(boosted.sStr, '00');
+  assert.ok(boosted.progressRatio < base.progressRatio, 'progressRatio must drop when +1:00 bonus is active');
+  assert.ok(boosted.progressPct < base.progressPct, 'progressPct must drop when +1:00 bonus is active');
+  assert.ok(Math.abs(boosted.progressRatio - 538 / 631) < 1e-9);
+
+  // Clean revert when bonusTimeMs returns to 0
+  assert.deepEqual(reverted, base);
+
+  // Final-hour boundary rollover: 18:30:30 -> 00:59:30 (final hour) + 60s -> 01:00:30 (leaves final hour)
+  const rolloverMs = localMs(2026, 12, 8, 18, 30, 30, 0);
+  const rollBase = computeOffworkCountdown(rolloverMs, 0);
+  const rollBoost = computeOffworkCountdown(rolloverMs, GIFT_BONUS_MS);
+  assert.equal(rollBase.hStr, '00');
+  assert.equal(rollBase.mStr, '59');
+  assert.equal(rollBase.sStr, '30');
+  assert.equal(rollBase.isFinalHour, true);
+  assert.equal(rollBoost.hStr, '01');
+  assert.equal(rollBoost.mStr, '00');
+  assert.equal(rollBoost.sStr, '30');
+  assert.equal(rollBoost.isFinalHour, false);
+  assert.ok(rollBoost.progressRatio < rollBase.progressRatio);
+
+  // Bonus right at 19:30:00 adds 00:01:00 and drops progressRatio below 1, then reverts to reached
+  const atTarget = localMs(2026, 12, 8, 19, 30, 0, 0);
+  const targetBoost = computeOffworkCountdown(atTarget, GIFT_BONUS_MS);
+  assert.equal(targetBoost.isReached, false);
+  assert.equal(targetBoost.isFinalHour, true);
+  assert.equal(targetBoost.remainingMs, 60000);
+  assert.equal(targetBoost.hStr, '00');
+  assert.equal(targetBoost.mStr, '01');
+  assert.equal(targetBoost.sStr, '00');
+  assert.ok(targetBoost.progressRatio < 1 && targetBoost.progressRatio > 0.99);
+  const targetRevert = computeOffworkCountdown(atTarget, 0);
+  assert.equal(targetRevert.isReached, true);
+  assert.equal(targetRevert.remainingMs, 0);
+  assert.equal(targetRevert.progressRatio, 1);
+
+  // Negative / non-finite bonus sanitization
+  assert.deepEqual(computeOffworkCountdown(now, -60000), base);
+  assert.deepEqual(computeOffworkCountdown(now, Number.NaN), base);
+  assert.deepEqual(computeOffworkCountdown(now, Number.POSITIVE_INFINITY), base);
+});
+
+test('computeOffworkCountdown: final hour (18:45), exact 19:30 reached & post-19:30 clamping', () => {
+  // Final hour: 18:45:00 -> 00:45:00 remaining
+  const finalHr = computeOffworkCountdown(localMs(2026, 12, 8, 18, 45, 0, 0));
+  assert.equal(finalHr.hrs, 0);
+  assert.equal(finalHr.mins, 45);
+  assert.equal(finalHr.secs, 0);
+  assert.equal(finalHr.hStr, '00');
+  assert.equal(finalHr.mStr, '45');
+  assert.equal(finalHr.sStr, '00');
+  assert.equal(finalHr.isFinalHour, true);
+  assert.equal(finalHr.isReached, false);
+  assert.ok(Math.abs(finalHr.progressRatio - 585 / 630) < 1e-9);
+  assert.match(finalHr.statusLabel, /45m remaining/);
+
+  // Exact 3600s final-hour boundary: 18:30:00 inside, 18:29:59.999 outside
+  const exactOneHour = computeOffworkCountdown(localMs(2026, 12, 8, 18, 30, 0, 0));
+  assert.equal(exactOneHour.isFinalHour, true);
+  assert.equal(exactOneHour.hStr, '01');
+  assert.equal(exactOneHour.mStr, '00');
+  assert.equal(exactOneHour.sStr, '00');
+
+  const justBeforeFinalHour = computeOffworkCountdown(localMs(2026, 12, 8, 18, 29, 59, 999));
+  assert.equal(justBeforeFinalHour.isFinalHour, false);
+
+  // Exact 19:30:00 reached
+  const exact = computeOffworkCountdown(localMs(2026, 12, 8, 19, 30, 0, 0));
+  assert.equal(exact.isReached, true);
+  assert.equal(exact.isFinalHour, false);
+  assert.equal(exact.remainingMs, 0);
+  assert.equal(exact.hrs, 0);
+  assert.equal(exact.mins, 0);
+  assert.equal(exact.secs, 0);
+  assert.equal(exact.hStr, '00');
+  assert.equal(exact.mStr, '00');
+  assert.equal(exact.sStr, '00');
+  assert.equal(exact.progressRatio, 1);
+  assert.equal(exact.progressPct, 100);
+  assert.equal(exact.statusLabel, 'Off work!');
+
+  // Post-19:30 clamping (20:45:00 & 23:59:59)
+  for (const afterMs of [
+    localMs(2026, 12, 8, 20, 45, 0, 0),
+    localMs(2026, 12, 8, 23, 59, 59, 0),
+  ]) {
+    const after = computeOffworkCountdown(afterMs);
+    assert.equal(after.isReached, true);
+    assert.equal(after.isFinalHour, false);
+    assert.equal(after.remainingMs, 0);
+    assert.equal(after.hStr, '00');
+    assert.equal(after.mStr, '00');
+    assert.equal(after.sStr, '00');
+    assert.equal(after.progressRatio, 1);
+    assert.equal(after.progressPct, 100);
+    assert.equal(after.statusLabel, 'Off work!');
+  }
+
+  // Monotonic progression across full day & Date / NaN input safety
+  let prevRatio = -1;
+  for (let hour = 8; hour <= 21; hour++) {
+    const s = computeOffworkCountdown(localMs(2026, 12, 10, hour, 15, 0, 0));
+    assert.ok(Number.isFinite(s.progressRatio) && s.progressRatio >= 0 && s.progressRatio <= 1);
+    assert.ok(s.progressRatio >= prevRatio, 'progressRatio must be non-decreasing across the day');
+    prevRatio = s.progressRatio;
+  }
+
+  const fromDate = computeOffworkCountdown(new Date(2026, 11, 10, 14, 15, 0, 0));
+  assert.equal(fromDate.clockLabel, '14:15:00');
+  assert.equal(fromDate.hStr, '05');
+  assert.equal(fromDate.mStr, '15');
+
+  const fromNaN = computeOffworkCountdown(Number.NaN);
+  assert.ok(Number.isFinite(fromNaN.progressRatio) && fromNaN.progressRatio >= 0 && fromNaN.progressRatio <= 1);
 });

@@ -5,12 +5,13 @@ import {
   MAX_HALVES,
   MAX_GIFTS,
   computeCountdown,
-} from './countdown_math.js?v=20261208-4';
+  computeOffworkCountdown,
+} from './countdown_math.js?v=20261208-5';
 import { createPerfMonitor } from './perf.js';
 import { createStudioRenderer } from './renderer.js';
-import { bakeStudioAssets } from './bake.js?v=20261208-4';
+import { bakeStudioAssets } from './bake.js?v=20261208-5';
 import { createPostProcess } from './postprocess.js';
-import { createStage3D } from './stage_3d.js?v=20261208-4';
+import { createStage3D } from './stage_3d.js?v=20261208-5';
 import { createAudioEngine } from './audio.js';
 import { createApplePhysics } from './apples_physics.js';
 
@@ -38,6 +39,12 @@ function bindInstantPress(el) {
 
 async function boot() {
   const canvas = document.getElementById('viewport3d');
+  const titleVariant =
+    document.body && document.body.dataset && document.body.dataset.variant === 'offwork'
+      ? 'offwork'
+      : 'submission';
+  const computeActiveCountdown =
+    titleVariant === 'offwork' ? computeOffworkCountdown : computeCountdown;
   const loadingScreenEl = document.getElementById('loading-screen');
   const loadingFillEl = document.getElementById('loadingFill');
   const loadingLabelEl = document.getElementById('loadingLabel');
@@ -99,11 +106,15 @@ async function boot() {
   studio.resize(viewW, viewH);
 
   // 3. Staged Async Startup Pre-Baking (Obsidian PMREM, Meadow/Titanium/Flesh, 3D Digits, Apples, Gifts & Grass)
-  bakedAssets = await bakeStudioAssets(studio.renderer, (ratio, label) => {
-    const pct = clamp(Math.round(ratio * 100), 8, 100);
-    if (loadingFillEl) loadingFillEl.style.width = `${pct}%`;
-    if (loadingLabelEl && label) loadingLabelEl.textContent = label;
-  });
+  bakedAssets = await bakeStudioAssets(
+    studio.renderer,
+    (ratio, label) => {
+      const pct = clamp(Math.round(ratio * 100), 8, 100);
+      if (loadingFillEl) loadingFillEl.style.width = `${pct}%`;
+      if (loadingLabelEl && label) loadingLabelEl.textContent = label;
+    },
+    { titleVariant }
+  );
 
   studio.applyTheme(bakedAssets);
 
@@ -113,7 +124,7 @@ async function boot() {
   cachedFlags = postprocess.getFlags();
 
   // 5. Full 3D Stage (Elevated Clock, High-Vis Glass Bar, Frosted Meadow, 3D Christmas Apple Tree)
-  stage3D = createStage3D(studio.scene, bakedAssets);
+  stage3D = createStage3D(studio.scene, bakedAssets, { titleVariant });
   stage3D.setPortraitMode(isPortrait);
 
   // 6. Synthesized Web Audio Crystal & Holiday Engine + 2.2s Studio Reverb
@@ -130,7 +141,7 @@ async function boot() {
   let lastShownCombo = 0;
   let comboHideTimer = null;
   let lastSrReadout = '';
-  let lastCountdown = computeCountdown(Date.now(), bonusTimeMs);
+  let lastCountdown = computeActiveCountdown(Date.now(), bonusTimeMs);
   let lastCountdownSyncMs = Date.now();
 
   let bonusAnchorX = viewW * 0.56;
@@ -340,7 +351,7 @@ async function boot() {
 
   // Countdown Sync (3D Digits + 3D Capsule + Projected Stage Labels + Bonus Offset)
   function syncCountdown(nowMs) {
-    const state = computeCountdown(nowMs, bonusTimeMs);
+    const state = computeActiveCountdown(nowMs, bonusTimeMs);
     lastCountdown = state;
 
     stage3D.updateCountdownDigits(state);
@@ -569,6 +580,7 @@ async function boot() {
     const idleState = typeof stage3D.getTreeIdleState === 'function' ? stage3D.getTreeIdleState() : null;
     return {
       ...pState,
+      variant: titleVariant,
       theme: 'dark',
       maxApples: MAX_APPLES,
       maxHalves: MAX_HALVES,

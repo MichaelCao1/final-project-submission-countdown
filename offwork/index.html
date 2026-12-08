@@ -1,0 +1,1007 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>github@michaelcao1 · 距离下班</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3CradialGradient id='a' cx='32%25' cy='26%25' r='72%25'%3E%3Cstop offset='0%25' stop-color='%23FFA6A0'/%3E%3Cstop offset='42%25' stop-color='%23FF375F'/%3E%3Cstop offset='88%25' stop-color='%23B8002E'/%3E%3C/radialGradient%3E%3C/defs%3E%3Cpath d='M33 14c4-7 12-8 14-2-5 3-10 4-14 2z' fill='%2338D96C'/%3E%3Cpath d='M32 20c-11-4-23 5-22 19 1 14 11 23 22 19 11 4 21-5 22-19 1-14-11-23-22-19z' fill='url(%23a)' stroke='%23FFFFFF' stroke-opacity='0.55' stroke-width='2'/%3E%3Cellipse cx='23' cy='32' rx='4.5' ry='8' transform='rotate(-22 23 32)' fill='%23FFFFFF' fill-opacity='0.78'/%3E%3C/svg%3E" />
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"
+    }
+  }
+  </script>
+  <style>
+    :root {
+      --font-display: -apple-system, BlinkMacSystemFont, "SF Pro Display", "PingFang SC", "Helvetica Neue", sans-serif;
+      --font-text: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Helvetica Neue", sans-serif;
+
+      --text-lg: 1.0625rem;
+      --text-md: 0.9375rem;
+      --text-sm: 0.8125rem;
+      --text-xs: 0.75rem;
+
+      --ease-apple: cubic-bezier(0.22, 1, 0.36, 1);
+      --ease-spring: cubic-bezier(0.32, 1.38, 0.52, 1);
+
+      /* =========================================================
+         OBSIDIAN DARK STUDIO PALETTE (Apple Pro Studio)
+      ========================================================= */
+      --studio-bg: #000000;
+      --ink-primary: #f5f5f7;
+      --ink-secondary: rgba(245, 245, 247, 0.74);
+      --ink-tertiary: rgba(245, 245, 247, 0.50);
+      --ink-hairline: rgba(255, 255, 255, 0.11);
+
+      /* Crisp Apple Translucent Surface Tokens (No CSS Filter Blur) */
+      --pill-bg: rgba(24, 24, 30, 0.78);
+      --pill-bg-hover: rgba(36, 36, 44, 0.88);
+      --pill-border: rgba(255, 255, 255, 0.18);
+      --pill-shadow:
+        0 14px 32px -10px rgba(0, 0, 0, 0.72),
+        0 4px 12px -4px rgba(0, 0, 0, 0.44),
+        inset 0 1px 0 rgba(255, 255, 255, 0.24),
+        inset 0 -1px 0 rgba(255, 255, 255, 0.05);
+
+      --accent: #2997ff;
+      --accent-bright: #64d2ff;
+      --gold-bright: #ffd60a;
+      --gold-soft: #ffe57f;
+      --crimson-bright: #ff375f;
+
+      /* Agent Harness Sweeping Light Shimmer Title */
+      --shimmer-base: #8e8e93;
+      --shimmer-mid: #d6d6dd;
+      --shimmer-peak: #ffffff;
+
+      /* Loading Screen */
+      --load-track: rgba(255, 255, 255, 0.12);
+      --load-fill-a: #0a84ff;
+      --load-fill-b: #64d2ff;
+
+      /* Stage Caption Legibility Shadow */
+      --caption-shadow: 0 2px 14px rgba(0, 0, 0, 0.72);
+
+      /* Combo Callout */
+      --callout-bg: rgba(16, 18, 24, 0.86);
+      --callout-border: rgba(255, 214, 10, 0.52);
+      --callout-ink: #ffe57f;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: var(--studio-bg);
+      color: var(--ink-primary);
+      font-family: var(--font-text);
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+      text-rendering: optimizeLegibility;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+    }
+
+    /* =========================================================
+       1. Fullscreen WebGL2 3D Viewport
+    ========================================================= */
+    #viewport3d {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      z-index: 1;
+      touch-action: none;
+      outline: none;
+    }
+
+    /* =========================================================
+       2. Startup Pre-Bake Loading Screen (Cardless Apple Studio)
+    ========================================================= */
+    #loading-screen {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      background-color: var(--studio-bg);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 16px;
+      padding: 24px;
+      pointer-events: auto;
+      opacity: 1;
+      visibility: visible;
+      transition: opacity 420ms var(--ease-apple), visibility 420ms var(--ease-apple);
+    }
+
+    #loading-screen.is-hidden {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    .loading-mark {
+      width: 34px;
+      height: 34px;
+      display: block;
+      filter: drop-shadow(0 6px 18px rgba(255, 55, 95, 0.34));
+    }
+
+    .loading-bar-track {
+      width: min(220px, 64vw);
+      height: 4px;
+      border-radius: 999px;
+      background: var(--load-track);
+      overflow: hidden;
+    }
+
+    .loading-bar-fill {
+      width: 8%;
+      height: 100%;
+      border-radius: inherit;
+      background: linear-gradient(90deg, var(--load-fill-a), var(--load-fill-b));
+      transition: width 180ms var(--ease-apple);
+    }
+
+    .loading-label {
+      font-size: var(--text-xs);
+      font-weight: 500;
+      color: var(--ink-tertiary);
+      letter-spacing: 0.01em;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* =========================================================
+       3. Minimal Crisp Apple HUD Wrapper (Never Blocks 3D Drag)
+    ========================================================= */
+    .hud-root {
+      position: fixed;
+      inset: 0;
+      z-index: 10;
+      pointer-events: none;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    /* Top Navigation Chrome */
+    .top-bar {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      z-index: 14;
+      width: 100%;
+      max-width: 1080px;
+      margin: 0 auto;
+      padding: max(16px, env(safe-area-inset-top)) clamp(16px, 3.6vw, 40px) 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      pointer-events: none;
+    }
+
+    .brand-lockup {
+      display: flex;
+      align-items: center;
+      min-height: 36px;
+      min-width: 0;
+      pointer-events: none;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    /* Centered 2-Line Uppercase Hero Title Directly Above 3D Countdown */
+    .hero-title {
+      position: fixed;
+      top: 0;
+      left: 0;
+      z-index: 12;
+      margin: 0;
+      font-family: var(--font-display);
+      font-size: clamp(1.08rem, 2.1vw, 1.48rem);
+      font-weight: 500;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      line-height: 1.24;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+      pointer-events: none;
+      user-select: none;
+      -webkit-user-select: none;
+      white-space: nowrap;
+      will-change: transform, opacity;
+      opacity: 0;
+      transition: opacity 280ms var(--ease-apple);
+      text-shadow: var(--caption-shadow);
+    }
+
+    .hero-title.is-ready {
+      opacity: 1;
+    }
+
+    .hero-title .shimmer-text {
+      display: block;
+    }
+
+    /* Signature GPT / Agent Harness Sweeping Light Shimmer */
+    .shimmer-text {
+      display: inline-block;
+      color: transparent;
+      -webkit-text-fill-color: transparent;
+      background-image: linear-gradient(
+        110deg,
+        var(--shimmer-base) 0%,
+        var(--shimmer-base) 36%,
+        var(--shimmer-mid) 44%,
+        var(--shimmer-peak) 50%,
+        var(--shimmer-mid) 56%,
+        var(--shimmer-base) 64%,
+        var(--shimmer-base) 100%
+      );
+      background-size: 260% 100%;
+      background-position: 100% 0;
+      -webkit-background-clip: text;
+      background-clip: text;
+      animation: harness-shimmer 2.4s ease-in-out infinite;
+      will-change: background-position;
+    }
+
+    .title-cn {
+      color: var(--ink-primary);
+      font-weight: 600;
+      margin-left: 0.24em;
+    }
+
+    @keyframes harness-shimmer {
+      0%   { background-position: 100% 0; }
+      100% { background-position: 0% 0; }
+    }
+
+    .brand-label,
+    .date-meta {
+      font-family: var(--font-display);
+      font-size: var(--text-md);
+      font-weight: 500;
+      color: var(--ink-secondary);
+      letter-spacing: -0.014em;
+      line-height: 1.2;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      user-select: none;
+      -webkit-user-select: none;
+      text-shadow: var(--caption-shadow);
+    }
+
+    /* Sleek Top-Right Controls (Reset Camera + Sound Only) */
+    .glass-controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+      pointer-events: auto;
+    }
+
+    .apple-pill {
+      position: relative;
+      border-radius: 999px;
+      background: var(--pill-bg);
+      border: 1px solid var(--pill-border);
+      box-shadow: var(--pill-shadow);
+      transition:
+        transform 160ms var(--ease-apple),
+        background-color 220ms var(--ease-apple),
+        border-color 220ms var(--ease-apple),
+        box-shadow 220ms var(--ease-apple);
+    }
+
+    .icon-glass-btn {
+      width: 36px;
+      height: 36px;
+      color: var(--ink-primary);
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .icon-glass-btn:hover {
+      background: var(--pill-bg-hover);
+      transform: scale(1.04);
+    }
+
+    .icon-glass-btn:active,
+    .icon-glass-btn.is-pressed {
+      transform: scale(0.92);
+    }
+
+    .icon-glass-btn svg {
+      width: 16px;
+      height: 16px;
+      display: block;
+    }
+
+    .icon-glass-btn svg[hidden] {
+      display: none;
+    }
+
+    .icon-glass-btn:focus-visible,
+    .harvest-pill:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    /* =========================================================
+       4. Projected 3D Progress Bar Labels (Strictly Non-Selectable)
+    ========================================================= */
+    .stage-labels {
+      position: fixed;
+      inset: 0;
+      z-index: 11;
+      pointer-events: none;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    .bar-projected-row {
+      position: fixed;
+      top: 0;
+      left: 0;
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 10px;
+      pointer-events: none;
+      user-select: none;
+      -webkit-user-select: none;
+      will-change: transform, width;
+      opacity: 0;
+      transition: opacity 280ms var(--ease-apple);
+    }
+
+    .bar-projected-row.is-ready {
+      opacity: 1;
+    }
+
+    .progress-title {
+      font-size: var(--text-sm);
+      font-weight: 500;
+      color: var(--ink-tertiary);
+      letter-spacing: -0.01em;
+      white-space: nowrap;
+      text-shadow: var(--caption-shadow);
+    }
+
+    .progress-percent {
+      font-family: var(--font-display);
+      font-size: var(--text-md);
+      font-weight: 600;
+      color: var(--ink-primary);
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -0.02em;
+      white-space: nowrap;
+      text-shadow: var(--caption-shadow);
+    }
+
+    .bar-scale-row {
+      align-items: center;
+      font-size: var(--text-sm);
+      font-weight: 400;
+      color: var(--ink-tertiary);
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -0.01em;
+      text-shadow: var(--caption-shadow);
+    }
+
+    .bar-scale-row span {
+      white-space: nowrap;
+    }
+
+    /* =========================================================
+       5. Floating Gift Box +1:00 Bonus Pill & Scam Reveal Banner
+    ========================================================= */
+    .bonus-toast-layer {
+      position: fixed;
+      inset: 0;
+      z-index: 22;
+      pointer-events: none;
+      user-select: none;
+      -webkit-user-select: none;
+      overflow: hidden;
+    }
+
+    .bonus-pop-pill {
+      position: fixed;
+      top: 0;
+      left: 0;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 14px;
+      border-radius: 999px;
+      background: linear-gradient(135deg, rgba(44, 32, 10, 0.94) 0%, rgba(22, 17, 9, 0.92) 100%);
+      border: 1px solid rgba(255, 214, 10, 0.78);
+      box-shadow:
+        0 12px 28px rgba(0, 0, 0, 0.68),
+        0 0 24px rgba(255, 214, 10, 0.36),
+        inset 0 1px 0 rgba(255, 248, 210, 0.42);
+      color: var(--gold-soft);
+      font-family: var(--font-display);
+      font-size: 1.02rem;
+      font-weight: 700;
+      letter-spacing: -0.015em;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+      pointer-events: none;
+      user-select: none;
+      -webkit-user-select: none;
+      will-change: transform, opacity;
+      animation: bonus-float-up 2200ms var(--ease-apple) forwards;
+    }
+
+    .bonus-pop-icon {
+      color: var(--gold-bright);
+      font-size: 0.92rem;
+      line-height: 1;
+      text-shadow: 0 0 10px rgba(255, 214, 10, 0.75);
+    }
+
+    @keyframes bonus-float-up {
+      0% {
+        opacity: 0;
+        transform: translate3d(var(--bx), var(--by), 0) translate(-50%, -25%) scale(0.72);
+      }
+      14% {
+        opacity: 1;
+        transform: translate3d(var(--bx), calc(var(--by) - 8px), 0) translate(-50%, -50%) scale(1.08);
+      }
+      28% {
+        opacity: 1;
+        transform: translate3d(var(--bx), calc(var(--by) - 12px), 0) translate(-50%, -50%) scale(1);
+      }
+      78% {
+        opacity: 1;
+        transform: translate3d(var(--bx), calc(var(--by) - 22px), 0) translate(-50%, -50%) scale(1);
+      }
+      100% {
+        opacity: 0;
+        transform: translate3d(var(--bx), calc(var(--by) - 32px), 0) translate(-50%, -50%) scale(0.95);
+      }
+    }
+
+    /* High-Contrast Crimson-Gold Scam Reveal Banner */
+    .scam-banner {
+      position: fixed;
+      top: 0;
+      left: 50%;
+      z-index: 24;
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      max-width: calc(100vw - 24px);
+      padding: 8px 16px 8px 10px;
+      border-radius: 999px;
+      background: linear-gradient(135deg, rgba(54, 13, 24, 0.95) 0%, rgba(28, 12, 18, 0.95) 100%);
+      border: 1px solid rgba(255, 82, 118, 0.68);
+      box-shadow:
+        0 18px 40px rgba(0, 0, 0, 0.76),
+        0 0 30px rgba(255, 55, 95, 0.30),
+        inset 0 1px 0 rgba(255, 214, 10, 0.42),
+        inset 0 -1px 0 rgba(255, 55, 95, 0.20);
+      pointer-events: none;
+      user-select: none;
+      -webkit-user-select: none;
+      opacity: 0;
+      visibility: hidden;
+      --scam-y: 120px;
+      transform: translate3d(-50%, calc(var(--scam-y) - 10px), 0) scale(0.92);
+      will-change: transform, opacity;
+      transition:
+        opacity 300ms var(--ease-apple),
+        visibility 300ms var(--ease-apple),
+        transform 340ms var(--ease-spring);
+    }
+
+    .scam-banner.is-visible {
+      opacity: 1;
+      visibility: visible;
+      transform: translate3d(-50%, var(--scam-y), 0) scale(1);
+    }
+
+    .scam-banner.is-jolt {
+      animation: scam-banner-jolt 420ms var(--ease-spring);
+    }
+
+    @keyframes scam-banner-jolt {
+      0%   { transform: translate3d(-50%, calc(var(--scam-y) - 6px), 0) scale(0.88); }
+      32%  { transform: translate3d(calc(-50% - 5px), var(--scam-y), 0) scale(1.04); }
+      58%  { transform: translate3d(calc(-50% + 4px), var(--scam-y), 0) scale(1.01); }
+      80%  { transform: translate3d(calc(-50% - 2px), var(--scam-y), 0) scale(1); }
+      100% { transform: translate3d(-50%, var(--scam-y), 0) scale(1); }
+    }
+
+    .scam-delta-tag {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: rgba(255, 55, 95, 0.28);
+      border: 1px solid rgba(255, 118, 146, 0.56);
+      color: var(--gold-bright);
+      font-family: var(--font-display);
+      font-size: 0.78rem;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .scam-banner-text {
+      color: #fff4f6;
+      font-family: var(--font-display);
+      font-size: 0.90rem;
+      font-weight: 600;
+      letter-spacing: -0.012em;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      text-shadow: 0 1px 8px rgba(0, 0, 0, 0.52);
+    }
+
+    /* =========================================================
+       6. Floating Fruit Ninja Bullet-Time Combo HUD
+    ========================================================= */
+    .combo-hud {
+      position: fixed;
+      top: 0;
+      left: 0;
+      z-index: 20;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      pointer-events: none;
+      user-select: none;
+      -webkit-user-select: none;
+      opacity: 0;
+      visibility: hidden;
+      transform: translate3d(-9999px, -9999px, 0);
+      transition: opacity 200ms var(--ease-apple), visibility 200ms var(--ease-apple);
+      --combo-color: #e5f6ff;
+      --combo-glow: rgba(100, 210, 255, 0.72);
+      --combo-scale: 1;
+    }
+
+    .combo-hud.is-active {
+      opacity: 1;
+      visibility: visible;
+    }
+
+    .combo-callout {
+      padding: 4px 12px;
+      border-radius: 999px;
+      background: var(--callout-bg);
+      border: 1px solid var(--callout-border);
+      color: var(--callout-ink);
+      font-family: var(--font-display);
+      font-size: 0.78rem;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      white-space: nowrap;
+      box-shadow: 0 8px 22px rgba(0, 0, 0, 0.38);
+      opacity: 0;
+      transform: translateY(6px) scale(0.92);
+      transition: opacity 180ms var(--ease-apple), transform 220ms var(--ease-spring);
+    }
+
+    .combo-hud.is-bullet-time .combo-callout {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+
+    .combo-badge-wrap {
+      position: relative;
+      display: grid;
+      place-items: center;
+    }
+
+    .combo-burst-ring {
+      position: absolute;
+      width: 112px;
+      height: 112px;
+      border-radius: 50%;
+      border: 3px solid var(--combo-color);
+      box-shadow: 0 0 26px var(--combo-glow), inset 0 0 18px var(--combo-glow);
+      opacity: 0;
+      transform: scale(0.35);
+      pointer-events: none;
+    }
+
+    .combo-burst-ring.is-bursting {
+      animation: combo-milestone-ring 540ms var(--ease-apple) forwards;
+    }
+
+    @keyframes combo-milestone-ring {
+      0%   { opacity: 0.98; transform: scale(0.42); border-width: 4px; }
+      60%  { opacity: 0.55; transform: scale(1.42); border-width: 2px; }
+      100% { opacity: 0; transform: scale(1.88); border-width: 1px; }
+    }
+
+    .combo-badge {
+      display: inline-flex;
+      align-items: baseline;
+      gap: 6px;
+      padding: 4px 14px;
+      border-radius: 999px;
+      transform: scale(var(--combo-scale));
+      transform-origin: center bottom;
+      transition: transform 140ms var(--ease-spring), color 180ms var(--ease-apple);
+      text-shadow:
+        0 2px 16px var(--combo-glow),
+        0 4px 26px rgba(0, 0, 0, 0.65);
+    }
+
+    .combo-badge.is-hit {
+      animation: combo-hit-recoil 150ms var(--ease-spring);
+    }
+
+    .combo-badge.is-milestone {
+      animation: combo-milestone-punch 340ms var(--ease-spring);
+    }
+
+    @keyframes combo-hit-recoil {
+      0%   { transform: scale(calc(var(--combo-scale) * 1.24)) rotate(-2deg); }
+      100% { transform: scale(var(--combo-scale)) rotate(0deg); }
+    }
+
+    @keyframes combo-milestone-punch {
+      0%   { transform: scale(calc(var(--combo-scale) * 1.44)) rotate(-4deg); }
+      45%  { transform: scale(calc(var(--combo-scale) * 1.14)) rotate(2deg); }
+      100% { transform: scale(var(--combo-scale)) rotate(0deg); }
+    }
+
+    .combo-num {
+      font-family: var(--font-display);
+      font-size: clamp(2.1rem, 4.6vw, 3.2rem);
+      font-weight: 800;
+      font-style: italic;
+      line-height: 1;
+      letter-spacing: -0.04em;
+      font-variant-numeric: tabular-nums;
+      color: var(--combo-color);
+    }
+
+    .combo-label {
+      font-family: var(--font-display);
+      font-size: clamp(0.88rem, 1.5vw, 1.12rem);
+      font-weight: 800;
+      font-style: italic;
+      letter-spacing: 0.06em;
+      color: var(--combo-color);
+      opacity: 0.96;
+    }
+
+    /* =========================================================
+       7. Clean Cupertino Footer Strip
+    ========================================================= */
+    .stage-footer {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 14;
+      width: 100%;
+      max-width: 1080px;
+      margin: 0 auto;
+      padding: 0 clamp(16px, 3.6vw, 40px) max(14px, env(safe-area-inset-bottom));
+      pointer-events: none;
+    }
+
+    .footer-inner {
+      width: 100%;
+      padding-top: 12px;
+      border-top: 1px solid var(--ink-hairline);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      font-size: var(--text-sm);
+      color: var(--ink-tertiary);
+    }
+
+    .footer-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+      flex: 1 1 auto;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .counter-text {
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      text-shadow: var(--caption-shadow);
+    }
+
+    .harvest-pill {
+      pointer-events: auto;
+      color: var(--ink-primary);
+      font-family: inherit;
+      font-size: var(--text-sm);
+      font-weight: 500;
+      padding: 5px 13px;
+      cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .harvest-pill:hover {
+      background: var(--pill-bg-hover);
+      transform: translateY(-1px);
+    }
+
+    .harvest-pill:active,
+    .harvest-pill.is-pressed {
+      transform: scale(0.95);
+    }
+
+    .harvest-pill[hidden] {
+      display: none;
+    }
+
+    .footer-right {
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+      flex-shrink: 0;
+      text-shadow: var(--caption-shadow);
+    }
+
+    /* Screen-reader only live readout */
+    .sr-only {
+      position: fixed;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    /* =========================================================
+       8. Responsive Mobile Precision (390x844 and narrow phones)
+    ========================================================= */
+    @media (max-width: 640px) {
+      .top-bar {
+        padding: max(14px, env(safe-area-inset-top)) 16px 0;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+      }
+
+      .brand-lockup {
+        display: flex;
+        align-items: center;
+        min-height: 32px;
+      }
+
+      .brand-label,
+      .date-meta {
+        font-size: var(--text-sm);
+      }
+
+      .hero-title {
+        font-size: 1.12rem;
+        letter-spacing: 0.15em;
+      }
+
+      .glass-controls {
+        gap: 6px;
+      }
+
+      .icon-glass-btn {
+        width: 32px;
+        height: 32px;
+      }
+
+      .icon-glass-btn svg {
+        width: 15px;
+        height: 15px;
+      }
+
+      .progress-title,
+      .bar-scale-row {
+        font-size: var(--text-xs);
+      }
+
+      .progress-percent {
+        font-size: var(--text-sm);
+      }
+
+      .bonus-pop-pill {
+        padding: 5px 12px;
+        font-size: 0.92rem;
+      }
+
+      .scam-banner {
+        gap: 8px;
+        padding: 7px 13px 7px 8px;
+      }
+
+      .scam-delta-tag {
+        padding: 2px 7px;
+        font-size: 0.72rem;
+      }
+
+      .scam-banner-text {
+        font-size: 0.8125rem;
+      }
+
+      .stage-footer {
+        padding: 0 14px max(12px, env(safe-area-inset-bottom));
+      }
+
+      .footer-inner {
+        padding-top: 10px;
+        gap: 8px;
+        font-size: var(--text-xs);
+      }
+
+      .footer-left {
+        gap: 7px;
+      }
+
+      .harvest-pill {
+        font-size: var(--text-xs);
+        padding: 4px 10px;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .shimmer-text {
+        animation: none !important;
+        background-image: none !important;
+        -webkit-background-clip: border-box !important;
+        background-clip: border-box !important;
+        color: var(--ink-primary) !important;
+        -webkit-text-fill-color: var(--ink-primary) !important;
+      }
+      .apple-pill,
+      .combo-badge,
+      .combo-callout,
+      .combo-burst-ring,
+      .bonus-pop-pill,
+      .scam-banner {
+        transition-duration: 0.01ms !important;
+        animation-duration: 0.01ms !important;
+      }
+    }
+  </style>
+</head>
+<body data-variant="offwork">
+  <!-- Fullscreen WebGL2 3D Obsidian Dark Viewport -->
+  <canvas id="viewport3d" aria-label="3D Liquid Glass Christmas Apple Tree Countdown Stage. Tap or hold the Christmas tree to drop apples or gifts, and slice giant apples for bullet time."></canvas>
+
+  <!-- Startup Pre-Bake Loading Overlay -->
+  <div id="loading-screen" role="status" aria-live="polite">
+    <svg class="loading-mark" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+      <defs>
+        <radialGradient id="loadAppleGrad" cx="32%" cy="26%" r="72%">
+          <stop offset="0%" stop-color="#FFA6A0" />
+          <stop offset="44%" stop-color="#FF375F" />
+          <stop offset="92%" stop-color="#B8002E" />
+        </radialGradient>
+      </defs>
+      <path d="M33 14c4-7 12-8 14-2-5 3-10 4-14 2z" fill="#38D96C" />
+      <path d="M32 20c-11-4-23 5-22 19 1 14 11 23 22 19 11 4 21-5 22-19 1-14-11-23-22-19z" fill="url(#loadAppleGrad)" stroke="rgba(255,255,255,0.55)" stroke-width="2" />
+      <ellipse cx="23" cy="32" rx="4.5" ry="8" transform="rotate(-22 23 32)" fill="rgba(255,255,255,0.78)" />
+    </svg>
+    <div class="loading-bar-track">
+      <div class="loading-bar-fill" id="loadingFill"></div>
+    </div>
+    <span class="loading-label" id="loadingLabel">Preparing 3D holiday studio…</span>
+  </div>
+
+  <!-- Minimal Crisp Apple HUD Overlay -->
+  <div class="hud-root" id="hudRoot">
+    <!-- Top Bar -->
+    <header class="top-bar">
+      <div class="brand-lockup">
+        <span class="date-meta" id="dateMeta">github@michaelcao1</span>
+      </div>
+
+      <div class="glass-controls">
+        <button type="button" class="apple-pill icon-glass-btn" id="resetCameraBtn" aria-label="Reset View" title="Reset View">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+            <path d="M3 3v5h5" />
+          </svg>
+        </button>
+
+        <button type="button" class="apple-pill icon-glass-btn" id="soundToggleBtn" aria-label="Toggle Sound" aria-pressed="true" title="Sound">
+          <svg id="soundOnSvg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M11 5L6 9H3v6h3l5 4V5z"></path>
+            <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+            <path d="M18.8 5.2a9.5 9.5 0 0 1 0 13.6"></path>
+          </svg>
+          <svg id="soundOffSvg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" hidden>
+            <path d="M11 5L6 9H3v6h3l5 4V5z"></path>
+            <line x1="22" y1="9" x2="16" y2="15"></line>
+            <line x1="16" y1="9" x2="22" y2="15"></line>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Accessible Screen-Reader Title (visual 距离下班 is rendered in true 3D Liquid Glass inside the WebGL2 scene) -->
+    <h1 class="sr-only">距离下班</h1>
+
+    <!-- Non-Selectable Projected 3D Progress Bar Endpoints -->
+    <div class="stage-labels" id="stageLabels" aria-hidden="false">
+      <div class="bar-projected-row bar-scale-row" id="barScaleRow">
+        <span>09:00</span>
+        <span>19:30</span>
+      </div>
+    </div>
+
+    <!-- Floating Gift Box +1:00 Bonus Pills (Positioned Above 3D Countdown Digits) -->
+    <div class="bonus-toast-layer" id="bonusToastLayer" aria-live="off"></div>
+
+    <!-- High-Contrast Crimson-Gold Scam Prank Banner -->
+    <div class="scam-banner" id="scamBanner" role="status" aria-live="polite">
+      <span class="scam-delta-tag" id="scamDeltaTag">-01:00</span>
+      <span class="scam-banner-text" id="scamBannerText">That's a scam. Keep grinding!</span>
+    </div>
+
+    <!-- Floating Fruit Ninja Bullet-Time Combo HUD -->
+    <div class="combo-hud" id="comboHud" aria-live="off">
+      <span class="combo-callout" id="comboCallout">SLICE THE GIANT APPLE!</span>
+      <div class="combo-badge-wrap">
+        <span class="combo-burst-ring" id="comboBurstRing" aria-hidden="true"></span>
+        <div class="combo-badge" id="comboBadge">
+          <span class="combo-num" id="comboNum">0</span>
+          <span class="combo-label" id="comboLabel">COMBO</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Clean Minimal Footer -->
+    <footer class="stage-footer">
+      <div class="footer-inner">
+        <div class="footer-left">
+          <span class="counter-text" id="appleCounterText">Tap the tree</span>
+          <button type="button" class="apple-pill harvest-pill" id="harvestBtn" hidden>Clear</button>
+        </div>
+        <span class="footer-right">Today · 19:30</span>
+      </div>
+    </footer>
+
+    <span class="sr-only" id="srTimerReadout" role="timer" aria-live="off">00:00:00</span>
+  </div>
+
+  <script type="module" src="../src/main.js?v=20261208-5"></script>
+</body>
+</html>
