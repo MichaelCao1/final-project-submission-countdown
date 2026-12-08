@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { BAR_CONFIG, evaluateTreeIdlePulse } from './countdown_math.js?v=20261208-3';
+import { BAR_CONFIG, evaluateTreeIdlePulse } from './countdown_math.js?v=20261208-4';
 
 /**
  * Full 3D Cupertino Obsidian Dark Liquid Glass Holiday Stage:
@@ -625,7 +625,7 @@ export function createStage3D(scene, bakedAssets) {
   let colonTargetDim = 0.0;
   let colonSmoothDim = 0.0;
 
-  // 2B. 3D Sculpted Liquid Glass "FINAL / SCREENING" Hero Title (same PBR titanium-glass lighting + subtle optical light-sweep)
+  // 2B. 3D Sculpted Liquid Glass "FINAL / SUBMISSION" Hero Title (same PBR titanium-glass lighting + subtle optical light-sweep)
   const titleShaderUniforms = {
     uTime: { value: 0 },
   };
@@ -675,7 +675,7 @@ export function createStage3D(scene, bakedAssets) {
         /* glsl */ `
         #include <emissivemap_fragment>
         float tSweepPhase = fract(uTime * 0.28);
-        float tSweepX = mix(-5.4, 5.4, tSweepPhase);
+        float tSweepX = mix(-5.8, 5.8, tSweepPhase);
         float tDiag = (vTitleLocalPos.x - vTitleLocalPos.y * 0.34 - tSweepX) * 0.72;
         float tSweepBand = exp(-(tDiag * tDiag));
         totalEmissiveRadiance += vec3(0.46, 0.72, 1.0) * (tSweepBand * 0.40);
@@ -1825,7 +1825,11 @@ export function createStage3D(scene, bakedAssets) {
 
   function updateCountdownDigits(state) {
     if (!state) return;
-    const str = `${state.hStr || '00'}${state.mStr || '00'}${state.sStr || '00'}`;
+    const rawH = String(state.hStr || '00');
+    const h2 = rawH.length > 2 ? '99' : rawH.padStart(2, '0');
+    const m2 = String(state.mStr || '00').slice(-2).padStart(2, '0');
+    const s2 = String(state.sStr || '00').slice(-2).padStart(2, '0');
+    const str = `${h2}${m2}${s2}`;
     for (let i = 0; i < 6; i++) {
       const ch = str[i] || '0';
       if (digitChars[i] !== ch) {

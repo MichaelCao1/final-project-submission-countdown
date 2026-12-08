@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>Final Screening Countdown</title>
+  <title>Tony's project · Final Submission</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3CradialGradient id='a' cx='32%25' cy='26%25' r='72%25'%3E%3Cstop offset='0%25' stop-color='%23FFA6A0'/%3E%3Cstop offset='42%25' stop-color='%23FF375F'/%3E%3Cstop offset='88%25' stop-color='%23B8002E'/%3E%3C/radialGradient%3E%3C/defs%3E%3Cpath d='M33 14c4-7 12-8 14-2-5 3-10 4-14 2z' fill='%2338D96C'/%3E%3Cpath d='M32 20c-11-4-23 5-22 19 1 14 11 23 22 19 11 4 21-5 22-19 1-14-11-23-22-19z' fill='url(%23a)' stroke='%23FFFFFF' stroke-opacity='0.55' stroke-width='2'/%3E%3Cellipse cx='23' cy='32' rx='4.5' ry='8' transform='rotate(-22 23 32)' fill='%23FFFFFF' fill-opacity='0.78'/%3E%3C/svg%3E" />
   <script type="importmap">
   {
@@ -194,8 +194,11 @@
     .brand-lockup {
       display: flex;
       align-items: center;
+      min-height: 36px;
       min-width: 0;
       pointer-events: none;
+      user-select: none;
+      -webkit-user-select: none;
     }
 
     /* Centered 2-Line Uppercase Hero Title Directly Above 3D Countdown */
@@ -268,13 +271,18 @@
       100% { background-position: 0% 0; }
     }
 
-    .date-meta {
-      font-size: var(--text-sm);
-      font-weight: 400;
-      color: var(--ink-tertiary);
-      font-variant-numeric: tabular-nums;
-      letter-spacing: -0.01em;
+    .brand-label {
+      font-family: var(--font-display);
+      font-size: var(--text-md);
+      font-weight: 500;
+      color: var(--ink-secondary);
+      letter-spacing: -0.014em;
+      line-height: 1.2;
       white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      user-select: none;
+      -webkit-user-select: none;
       text-shadow: var(--caption-shadow);
     }
 
@@ -796,9 +804,10 @@
       .brand-lockup {
         display: flex;
         align-items: center;
+        min-height: 32px;
       }
 
-      .date-meta {
+      .brand-label {
         font-size: var(--text-sm);
       }
 
@@ -919,7 +928,7 @@
     <!-- Top Bar -->
     <header class="top-bar">
       <div class="brand-lockup">
-        <span class="date-meta" id="dateMeta">Syncing…</span>
+        <span class="brand-label" id="brandLabel">Tony's project</span>
       </div>
 
       <div class="glass-controls">
@@ -945,14 +954,14 @@
       </div>
     </header>
 
-    <!-- Accessible Screen-Reader Title (visual FINAL / SCREENING is rendered in true 3D Liquid Glass inside the WebGL2 scene) -->
-    <h1 class="sr-only">Final Screening</h1>
+    <!-- Accessible Screen-Reader Title (visual FINAL / SUBMISSION is rendered in true 3D Liquid Glass inside the WebGL2 scene) -->
+    <h1 class="sr-only">Final Submission</h1>
 
     <!-- Non-Selectable Projected 3D Progress Bar Endpoints -->
     <div class="stage-labels" id="stageLabels" aria-hidden="false">
       <div class="bar-projected-row bar-scale-row" id="barScaleRow">
-        <span>00:00</span>
-        <span>13:00</span>
+        <span>Dec 8</span>
+        <span>Fri 10:00</span>
       </div>
     </div>
 
@@ -984,13 +993,13 @@
           <span class="counter-text" id="appleCounterText">Tap the tree</span>
           <button type="button" class="apple-pill harvest-pill" id="harvestBtn" hidden>Clear</button>
         </div>
-        <span class="footer-right">Dec 8 · 13:00</span>
+        <span class="footer-right">Dec 11 · 10:00</span>
       </div>
     </footer>
 
     <span class="sr-only" id="srTimerReadout" role="timer" aria-live="off">00:00:00</span>
   </div>
 
-  <script type="module" src="./src/main.js?v=20261208-3"></script>
+  <script type="module" src="./src/main.js?v=20261208-4"></script>
 </body>
 </html>

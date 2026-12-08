@@ -21,9 +21,12 @@ export const TREE_IDLE_REPEAT_SEC = 15.0;
 export const TREE_IDLE_PULSE_DUR_SEC = 0.60;
 
 export const TARGET_MONTH_INDEX = 11; // December (0-indexed)
-export const TARGET_DAY = 8;
-export const TARGET_HOUR = 13;
+export const TARGET_DAY = 11;
+export const TARGET_HOUR = 10;
 export const TARGET_MINUTE = 0;
+
+export const WINDOW_START_MONTH_INDEX = 11; // December (0-indexed)
+export const WINDOW_START_DAY = 8;
 
 export const BAR_CONFIG = Object.freeze({
   centerY: -0.78,
@@ -80,10 +83,10 @@ function clamp(v, lo, hi) {
 }
 
 /**
- * Computes countdown to Dec 8, 13:00:00.000 local time + optional bonusTimeMs
+ * Computes countdown to Dec 11, 10:00:00.000 local time + optional bonusTimeMs
  * (e.g. +60_000 ms from a popped Christmas Gift Box, which adds +1 full minute
  * cleanly to hrs/mins/secs AND shifts progressRatio/progressPct accordingly).
- * Progress spans Dec 8 00:00:00 -> Dec 8 13:00:00 (+ bonusTimeMs).
+ * Progress spans Dec 8 00:00:00 -> Dec 11 10:00:00 (+ bonusTimeMs), an 82-hour window.
  * @param {number|Date} [nowMs=Date.now()]
  * @param {number} [bonusTimeMs=0]
  */
@@ -102,7 +105,15 @@ export function computeCountdown(nowMs = Date.now(), bonusTimeMs = 0) {
   const month = now.getMonth();
   const day = now.getDate();
 
-  const startOfWindowMs = new Date(year, TARGET_MONTH_INDEX, TARGET_DAY, 0, 0, 0, 0).getTime();
+  const startOfWindowMs = new Date(
+    year,
+    WINDOW_START_MONTH_INDEX,
+    WINDOW_START_DAY,
+    0,
+    0,
+    0,
+    0
+  ).getTime();
   const baseTargetMs = new Date(
     year,
     TARGET_MONTH_INDEX,
@@ -139,7 +150,7 @@ export function computeCountdown(nowMs = Date.now(), bonusTimeMs = 0) {
 
   let statusLabel;
   if (isReached) {
-    statusLabel = 'Final Screening time reached';
+    statusLabel = 'Final Submission time reached';
   } else if (hrs === 0 && mins < 10) {
     statusLabel = `${mins > 0 ? mins + 'm ' : ''}${secs}s remaining`;
   } else if (hrs === 0) {

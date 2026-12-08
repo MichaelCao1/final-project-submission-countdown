@@ -1272,7 +1272,82 @@ const TITLE_EXTRUDE_OPTS = {
 };
 
 /**
- * Builds sculpted SF-Pro-inspired uppercase letter shapes for 3D "FINAL" / "SCREENING".
+ * Rounds corners of a closed polygon with true constant-radius circular arcs.
+ * Keeps concave curvature radius strictly > bevelSize so ExtrudeGeometry bevels never fold or spike.
+ */
+function filletClosedPolygonCircular(rawPts, perVertexRadii, arcSteps = 8) {
+  const n = rawPts.length;
+  const out = [];
+  for (let i = 0; i < n; i++) {
+    const prev = rawPts[(i - 1 + n) % n];
+    const curr = rawPts[i];
+    const next = rawPts[(i + 1) % n];
+
+    const v1x = prev[0] - curr[0];
+    const v1y = prev[1] - curr[1];
+    const v2x = next[0] - curr[0];
+    const v2y = next[1] - curr[1];
+    const l1 = Math.hypot(v1x, v1y);
+    const l2 = Math.hypot(v2x, v2y);
+
+    const reqR = perVertexRadii && perVertexRadii[i] != null ? perVertexRadii[i] : 0;
+    if (l1 < 1e-5 || l2 < 1e-5 || reqR <= 0) {
+      out.push(curr);
+      continue;
+    }
+
+    const u1x = v1x / l1;
+    const u1y = v1y / l1;
+    const u2x = v2x / l2;
+    const u2y = v2y / l2;
+    const dot = Math.max(-0.9999, Math.min(0.9999, u1x * u2x + u1y * u2y));
+    const halfAngle = Math.acos(dot) * 0.5;
+    const tanHalf = Math.tan(halfAngle);
+    const sinHalf = Math.sin(halfAngle);
+    if (tanHalf < 1e-4 || sinHalf < 1e-4) {
+      out.push(curr);
+      continue;
+    }
+
+    const maxDist = Math.min(l1, l2) * 0.48;
+    let dist = reqR / tanHalf;
+    let effR = reqR;
+    if (dist > maxDist) {
+      dist = maxDist;
+      effR = dist * tanHalf;
+    }
+
+    const t1x = curr[0] + u1x * dist;
+    const t1y = curr[1] + u1y * dist;
+    const t2x = curr[0] + u2x * dist;
+    const t2y = curr[1] + u2y * dist;
+
+    let bx = u1x + u2x;
+    let by = u1y + u2y;
+    const bLen = Math.hypot(bx, by) || 1;
+    bx /= bLen;
+    by /= bLen;
+
+    const cDist = effR / sinHalf;
+    const cx = curr[0] + bx * cDist;
+    const cy = curr[1] + by * cDist;
+
+    const a1 = Math.atan2(t1y - cy, t1x - cx);
+    const a2 = Math.atan2(t2y - cy, t2x - cx);
+    let da = a2 - a1;
+    while (da > Math.PI) da -= Math.PI * 2;
+    while (da < -Math.PI) da += Math.PI * 2;
+
+    for (let s = 0; s <= arcSteps; s++) {
+      const a = a1 + da * (s / arcSteps);
+      out.push([cx + Math.cos(a) * effR, cy + Math.sin(a) * effR]);
+    }
+  }
+  return out;
+}
+
+/**
+ * Builds sculpted SF-Pro-inspired uppercase letter shapes for 3D "FINAL" / "SUBMISSION".
  * Base stroke width ~0.092 (+ 2 * bevelSize 0.034 => crisp ~0.160 visual weight, matching 3D digits).
  * Vertical span y in [-0.46, +0.46] (+ bevel => ~0.99 height).
  */
@@ -1479,17 +1554,130 @@ function buildTitleLetterShapes(char) {
       return [pointsToShape(ribbon)];
     }
 
+    case 'U': {
+      // Symmetrical SF Pro 'U': vertical stems descending into smooth C1 semicircular bottom arch
+      const pts = [];
+      pts.push([-0.295, 0.444]);
+      pts.push([-0.295, -0.160]);
+      // Outer bottom arch CCW from PI -> 2*PI (exact y = -0.460 baseline)
+      appendArcPoints(pts, 0.0, -0.160, 0.295, 0.300, Math.PI, Math.PI * 2, 32);
+      pts.push([0.295, 0.444]);
+      appendQuadPoints(pts, [0.295, 0.444], [0.295, 0.46], [0.279, 0.46], 4);
+      pts.push([0.219, 0.46]);
+      appendQuadPoints(pts, [0.219, 0.46], [0.203, 0.46], [0.203, 0.444], 4);
+      pts.push([0.203, -0.160]);
+      // Inner bottom arch CW from 0 -> -PI (uniform 0.092 stroke thickness)
+      appendArcPoints(pts, 0.0, -0.160, 0.203, 0.208, 0.0, -Math.PI, 28);
+      pts.push([-0.203, 0.444]);
+      appendQuadPoints(pts, [-0.203, 0.444], [-0.203, 0.46], [-0.219, 0.46], 4);
+      pts.push([-0.279, 0.46]);
+      appendQuadPoints(pts, [-0.279, 0.46], [-0.295, 0.46], [-0.295, 0.444], 4);
+      return [pointsToShape(ensureWinding(dedupeNearbyPoints(pts), true))];
+    }
+
+    case 'B': {
+      // Sculpted SF Pro 'B': vertical left stem + two optical-weighted bowls + analytical C1 waist fillet
+      const leftOuterX = -0.268;
+      const leftInnerX = -0.176;
+      const cxUp = 0.018;
+      const cyUp = 0.220;
+      const rUp = 0.240; // top = +0.460, right = +0.258
+      const cxLo = 0.026;
+      const cyLo = -0.194;
+      const rLo = 0.266; // bottom = -0.460, right = +0.292 (optically wider lower bowl)
+      const rWaist = 0.044; // > bevelSize (0.034) so concave waist never pinches
+
+      // Exact externally-tangent concave waist circle between upper & lower outer bowls
+      const d12 = Math.hypot(cxLo - cxUp, cyLo - cyUp);
+      const d1 = rUp + rWaist;
+      const d2 = rLo + rWaist;
+      const ux = (cxLo - cxUp) / d12;
+      const uy = (cyLo - cyUp) / d12;
+      const aDist = (d12 * d12 + d1 * d1 - d2 * d2) / (2 * d12);
+      const hDist = Math.sqrt(Math.max(0, d1 * d1 - aDist * aDist));
+      const cwX = cxUp + ux * aDist - uy * hDist;
+      const cwY = cyUp + uy * aDist + ux * hDist;
+
+      const angUpJoin = Math.atan2(cwY - cyUp, cwX - cxUp);
+      const angLoJoin = Math.atan2(cwY - cyLo, cwX - cxLo);
+      const angWStart = Math.atan2(cyLo - cwY, cxLo - cwX);
+      let angWEnd = Math.atan2(cyUp - cwY, cxUp - cwX);
+      while (angWEnd > angWStart) angWEnd -= Math.PI * 2;
+
+      const pts = [];
+      pts.push([leftOuterX, -0.444]);
+      appendQuadPoints(pts, [leftOuterX, -0.444], [leftOuterX, -0.46], [leftOuterX + 0.016, -0.46], 4);
+      pts.push([cxLo, -0.46]);
+      // Lower outer bowl CCW from -PI/2 up to waist tangent
+      appendArcPoints(pts, cxLo, cyLo, rLo, rLo, -Math.PI * 0.5, angLoJoin, 26);
+      // Smooth concave waist fillet CW bridging lower bowl to upper bowl
+      appendArcPoints(pts, cwX, cwY, rWaist, rWaist, angWStart, angWEnd, 10);
+      // Upper outer bowl CCW from waist tangent up to +PI/2
+      appendArcPoints(pts, cxUp, cyUp, rUp, rUp, angUpJoin, Math.PI * 0.5, 26);
+      pts.push([leftOuterX + 0.016, 0.46]);
+      appendQuadPoints(pts, [leftOuterX + 0.016, 0.46], [leftOuterX, 0.46], [leftOuterX, 0.444], 4);
+
+      const buildDHole = (cx, cy, rHole, cornerR = 0.040) => {
+        const hPts = [];
+        const topY = cy + rHole;
+        const botY = cy - rHole;
+        hPts.push([leftInnerX + cornerR, topY]);
+        appendArcPoints(hPts, cx, cy, rHole, rHole, Math.PI * 0.5, -Math.PI * 0.5, 24);
+        hPts.push([leftInnerX + cornerR, botY]);
+        appendArcPoints(hPts, leftInnerX + cornerR, botY + cornerR, cornerR, cornerR, -Math.PI * 0.5, -Math.PI, 6);
+        appendArcPoints(hPts, leftInnerX + cornerR, topY - cornerR, cornerR, cornerR, Math.PI, Math.PI * 0.5, 6);
+        return ensureWinding(dedupeNearbyPoints(hPts), false);
+      };
+
+      const shape = pointsToShape(ensureWinding(dedupeNearbyPoints(pts), true));
+      shape.holes.push(pointsToPath(buildDHole(cxUp, cyUp, rUp - 0.092, 0.040)));
+      shape.holes.push(pointsToPath(buildDHole(cxLo, cyLo, rLo - 0.092, 0.040)));
+      return [shape];
+    }
+
+    case 'M': {
+      // Sculpted SF Pro 'M': slightly tapered outer stems + central V-wedge to baseline
+      // True circular fillets (r = 0.043 > bevelSize 0.034) at all 3 inner V-crotches guarantee zero spikes
+      const raw = [
+        [-0.402, -0.46],
+        [-0.310, -0.46],
+        [-0.298, 0.340],
+        [-0.042, -0.46],
+        [0.042, -0.46],
+        [0.298, 0.340],
+        [0.310, -0.46],
+        [0.402, -0.46],
+        [0.388, 0.46],
+        [0.244, 0.46],
+        [0.0, -0.303],
+        [-0.244, 0.46],
+        [-0.388, 0.46],
+      ];
+      const radii = [0.016, 0.016, 0.043, 0.018, 0.018, 0.043, 0.016, 0.016, 0.018, 0.018, 0.043, 0.018, 0.018];
+      const filleted = filletClosedPolygonCircular(raw, radii, 8);
+      return [pointsToShape(ensureWinding(dedupeNearbyPoints(filleted), true))];
+    }
+
+    case 'O': {
+      // Symmetrical SF Pro stadium 'O' with uniform 0.092 stroke & open CW inner counter
+      const outer = ensureWinding(dedupeNearbyPoints(makeStadiumContour(0.312, 0.148, true, 28)), true);
+      const hole = ensureWinding(dedupeNearbyPoints(makeStadiumContour(0.220, 0.148, false, 28)), false);
+      const shape = pointsToShape(outer);
+      shape.holes.push(pointsToPath(hole));
+      return [shape];
+    }
+
     default:
       return buildTitleLetterShapes('I');
   }
 }
 
 /**
- * Bakes a single merged 3D sculpted Liquid Glass geometry for stacked "FINAL" / "SCREENING".
- * Bottom baseline sits at y = 0, top sits at y ~= 2.42, centered horizontally (x = 0) and in Z (z = 0).
+ * Bakes a single merged 3D sculpted Liquid Glass geometry for stacked "FINAL" / "SUBMISSION".
+ * Bottom baseline sits at y = 0, top sits at y ~= 2.47, centered horizontally (x = 0) and in Z (z = 0).
  */
 function bakeTitleGeometry() {
-  const uniqueChars = ['F', 'I', 'N', 'A', 'L', 'S', 'C', 'R', 'E', 'G'];
+  const uniqueChars = ['F', 'I', 'N', 'A', 'L', 'S', 'U', 'B', 'M', 'O'];
   const glyphTemplates = {};
 
   for (const ch of uniqueChars) {
@@ -1511,9 +1699,9 @@ function bakeTitleGeometry() {
 
   const lines = [
     { text: 'FINAL', centerY: 1.98 },
-    { text: 'SCREENING', centerY: 0.50 },
+    { text: 'SUBMISSION', centerY: 0.50 },
   ];
-  const letterGap = 0.30;
+  const letterGap = 0.27;
   const parts = [];
 
   for (let l = 0; l < lines.length; l++) {

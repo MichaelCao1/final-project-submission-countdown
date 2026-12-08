@@ -17,6 +17,12 @@ import {
   TREE_IDLE_DELAY_SEC,
   TREE_IDLE_REPEAT_SEC,
   TREE_IDLE_PULSE_DUR_SEC,
+  TARGET_MONTH_INDEX,
+  TARGET_DAY,
+  TARGET_HOUR,
+  TARGET_MINUTE,
+  WINDOW_START_MONTH_INDEX,
+  WINDOW_START_DAY,
   BAR_CONFIG,
   computeCountdown,
   rollTreeDrop,
@@ -46,7 +52,15 @@ test('exported constants and BAR_CONFIG invariants', () => {
   assert.equal(BULLET_TIME_SCALE, 0.085);
   assert.equal(GIANT_CHUNK_MIN, 5);
   assert.equal(GIANT_CHUNK_MAX, 6);
+  assert.equal(TARGET_MONTH_INDEX, 11);
+  assert.equal(TARGET_DAY, 11);
+  assert.equal(TARGET_HOUR, 10);
+  assert.equal(TARGET_MINUTE, 0);
+  assert.equal(WINDOW_START_MONTH_INDEX, 11);
+  assert.equal(WINDOW_START_DAY, 8);
 
+  assert.equal(BAR_CONFIG.clockY, 1.86);
+  assert.equal(BAR_CONFIG.clockYPortrait, 5.15);
   assert.ok(Math.abs(BAR_CONFIG.barRightX - BAR_CONFIG.barLeftX - BAR_CONFIG.barWidth) < 1e-6);
   assert.ok(BAR_CONFIG.treeX > BAR_CONFIG.barRightX);
   assert.ok(BAR_CONFIG.surfaceY > BAR_CONFIG.centerY);
@@ -56,28 +70,51 @@ test('exported constants and BAR_CONFIG invariants', () => {
   }
 });
 
-test('computeCountdown: normal daytime on Dec 8 targeting 13:00', () => {
-  const now = localMs(2026, 12, 8, 6, 30, 0, 0);
+test('computeCountdown: multi-day countdown from Dec 8 00:00 targeting Fri Dec 11 10:00 (82h window)', () => {
+  // Tue Dec 8, 17:00:00 -> 17h elapsed, 65h remaining out of 82h
+  const now = localMs(2026, 12, 8, 17, 0, 0, 0);
   const state = computeCountdown(now);
 
-  assert.equal(state.hrs, 6);
-  assert.equal(state.mins, 30);
+  assert.equal(state.hrs, 65);
+  assert.equal(state.mins, 0);
   assert.equal(state.secs, 0);
-  assert.equal(state.hStr, '06');
-  assert.equal(state.mStr, '30');
+  assert.equal(state.hStr, '65');
+  assert.equal(state.mStr, '00');
   assert.equal(state.sStr, '00');
   assert.equal(state.bonusTimeMs, 0);
   assert.equal(state.isFinalHour, false);
   assert.equal(state.isReached, false);
-  assert.ok(Math.abs(state.progressRatio - 0.5) < 1e-9);
-  assert.ok(Math.abs(state.progressPct - 50) < 1e-6);
+  assert.ok(Math.abs(state.progressRatio - 17 / 82) < 1e-9);
+  assert.ok(Math.abs(state.progressPct - (17 / 82) * 100) < 1e-6);
   assert.equal(state.dateLabel, 'Dec 8, 2026 · Tue');
-  assert.equal(state.clockLabel, '06:30:00');
-  assert.match(state.statusLabel, /6h 30m remaining/);
+  assert.equal(state.clockLabel, '17:00:00');
+  assert.match(state.statusLabel, /65h 0m remaining/);
+
+  // Tue Dec 8, 17:05:00 -> 64:55:00
+  const fiveMinLater = computeCountdown(localMs(2026, 12, 8, 17, 5, 0, 0));
+  assert.equal(fiveMinLater.hrs, 64);
+  assert.equal(fiveMinLater.mins, 55);
+  assert.equal(fiveMinLater.secs, 0);
+  assert.equal(fiveMinLater.hStr, '64');
+  assert.equal(fiveMinLater.mStr, '55');
+  assert.equal(fiveMinLater.sStr, '00');
+  assert.match(fiveMinLater.statusLabel, /64h 55m remaining/);
+
+  // Exact midpoint of 82h window: Wed Dec 9, 17:00:00 -> 41h elapsed, 41h remaining (50%)
+  const midpoint = computeCountdown(localMs(2026, 12, 9, 17, 0, 0, 0));
+  assert.equal(midpoint.hrs, 41);
+  assert.equal(midpoint.mins, 0);
+  assert.equal(midpoint.secs, 0);
+  assert.equal(midpoint.hStr, '41');
+  assert.equal(midpoint.mStr, '00');
+  assert.equal(midpoint.sStr, '00');
+  assert.ok(Math.abs(midpoint.progressRatio - 0.5) < 1e-9);
+  assert.ok(Math.abs(midpoint.progressPct - 50) < 1e-6);
+  assert.equal(midpoint.dateLabel, 'Dec 9, 2026 · Wed');
 });
 
 test('computeCountdown: bonusTimeMs (+60_000 ms) adds +1 min, lowers progressRatio, and reverts cleanly at 0', () => {
-  const now = localMs(2026, 12, 8, 6, 30, 0, 0);
+  const now = localMs(2026, 12, 8, 17, 0, 0, 0);
   const base = computeCountdown(now, 0);
   const boosted = computeCountdown(now, GIFT_BONUS_MS);
   const reverted = computeCountdown(now, 0);
@@ -85,24 +122,24 @@ test('computeCountdown: bonusTimeMs (+60_000 ms) adds +1 min, lowers progressRat
   // Exact +60_000 ms (+1 minute)
   assert.equal(boosted.bonusTimeMs, 60000);
   assert.equal(boosted.remainingMs - base.remainingMs, 60000);
-  assert.equal(boosted.hrs, 6);
-  assert.equal(boosted.mins, 31);
+  assert.equal(boosted.hrs, 65);
+  assert.equal(boosted.mins, 1);
   assert.equal(boosted.secs, 0);
-  assert.equal(boosted.hStr, '06');
-  assert.equal(boosted.mStr, '31');
+  assert.equal(boosted.hStr, '65');
+  assert.equal(boosted.mStr, '01');
   assert.equal(boosted.sStr, '00');
 
-  // Effective window grew from 780 min to 781 min -> progressRatio & progressPct drop cleanly
+  // Effective window grew from 4920 min (82h) to 4921 min -> progressRatio & progressPct drop cleanly
   assert.ok(boosted.progressRatio < base.progressRatio, 'progressRatio must decrease when +1:00 bonus is active');
   assert.ok(boosted.progressPct < base.progressPct, 'progressPct must decrease when +1:00 bonus is active');
-  const expectedBoostedRatio = (6.5 * 60) / (13 * 60 + 1);
+  const expectedBoostedRatio = (17 * 60) / (82 * 60 + 1);
   assert.ok(Math.abs(boosted.progressRatio - expectedBoostedRatio) < 1e-9);
 
   // Reverting bonusTimeMs = 0 restores exact real countdown
   assert.deepEqual(reverted, base);
 
-  // Minute-to-hour rollover: 12:00:30 -> base remaining 00:59:30 (final hour); +60s -> 01:00:30 (leaves final hour)
-  const rolloverMs = localMs(2026, 12, 8, 12, 0, 30, 0);
+  // Minute-to-hour rollover: Dec 11 09:00:30 -> base remaining 00:59:30 (final hour); +60s -> 01:00:30 (leaves final hour)
+  const rolloverMs = localMs(2026, 12, 11, 9, 0, 30, 0);
   const rollBase = computeCountdown(rolloverMs, 0);
   const rollBoost = computeCountdown(rolloverMs, GIFT_BONUS_MS);
   assert.equal(rollBase.hStr, '00');
@@ -115,8 +152,8 @@ test('computeCountdown: bonusTimeMs (+60_000 ms) adds +1 min, lowers progressRat
   assert.equal(rollBoost.isFinalHour, false);
   assert.ok(rollBoost.progressRatio < rollBase.progressRatio);
 
-  // Bonus at 13:00:00 temporarily adds +01:00 and drops progressRatio below 1, then snaps back to reached at 0
-  const atDeadline = localMs(2026, 12, 8, 13, 0, 0, 0);
+  // Bonus at Dec 11 10:00:00 temporarily adds +01:00 and drops progressRatio below 1, then snaps back to reached at 0
+  const atDeadline = localMs(2026, 12, 11, 10, 0, 0, 0);
   const deadBoost = computeCountdown(atDeadline, GIFT_BONUS_MS);
   assert.equal(deadBoost.isReached, false);
   assert.equal(deadBoost.remainingMs, 60000);
@@ -132,7 +169,8 @@ test('computeCountdown: bonusTimeMs (+60_000 ms) adds +1 min, lowers progressRat
   // Stacking multiple bonuses (+120_000 ms) and sanitizing negative/NaN bonus inputs
   const doubleBoost = computeCountdown(now, GIFT_BONUS_MS * 2);
   assert.equal(doubleBoost.remainingMs - base.remainingMs, 120000);
-  assert.equal(doubleBoost.mStr, '32');
+  assert.equal(doubleBoost.hStr, '65');
+  assert.equal(doubleBoost.mStr, '02');
   assert.ok(doubleBoost.progressRatio < boosted.progressRatio);
 
   assert.deepEqual(computeCountdown(now, -60000), base);
@@ -140,8 +178,8 @@ test('computeCountdown: bonusTimeMs (+60_000 ms) adds +1 min, lowers progressRat
   assert.deepEqual(computeCountdown(now, Number.POSITIVE_INFINITY), base);
 });
 
-test('computeCountdown: final hour (Dec 8 12:15:00)', () => {
-  const now = localMs(2026, 12, 8, 12, 15, 0, 0);
+test('computeCountdown: final hour (Dec 11 09:15:00) and boundary checks', () => {
+  const now = localMs(2026, 12, 11, 9, 15, 0, 0);
   const state = computeCountdown(now);
 
   assert.equal(state.hrs, 0);
@@ -152,12 +190,23 @@ test('computeCountdown: final hour (Dec 8 12:15:00)', () => {
   assert.equal(state.sStr, '00');
   assert.equal(state.isFinalHour, true);
   assert.equal(state.isReached, false);
-  assert.ok(state.progressRatio >= 0.94 && state.progressRatio < 1.0);
+  assert.ok(state.progressRatio >= 0.99 && state.progressRatio < 1.0);
+  assert.equal(state.dateLabel, 'Dec 11, 2026 · Fri');
   assert.match(state.statusLabel, /45m remaining/);
+
+  // Exact 3600s boundary: Dec 11 09:00:00 is inside final hour; 1ms earlier is outside
+  const exactOneHour = computeCountdown(localMs(2026, 12, 11, 9, 0, 0, 0));
+  assert.equal(exactOneHour.isFinalHour, true);
+  assert.equal(exactOneHour.hStr, '01');
+  assert.equal(exactOneHour.mStr, '00');
+  assert.equal(exactOneHour.sStr, '00');
+
+  const justBeforeFinalHour = computeCountdown(localMs(2026, 12, 11, 8, 59, 59, 999));
+  assert.equal(justBeforeFinalHour.isFinalHour, false);
 });
 
-test('computeCountdown: exact Dec 8 13:00:00 reached and post-target clamping', () => {
-  const exact = computeCountdown(localMs(2026, 12, 8, 13, 0, 0, 0));
+test('computeCountdown: exact Dec 11 10:00:00 reached and post-target clamping', () => {
+  const exact = computeCountdown(localMs(2026, 12, 11, 10, 0, 0, 0));
   assert.equal(exact.isReached, true);
   assert.equal(exact.isFinalHour, false);
   assert.equal(exact.remainingMs, 0);
@@ -169,37 +218,60 @@ test('computeCountdown: exact Dec 8 13:00:00 reached and post-target clamping', 
   assert.equal(exact.sStr, '00');
   assert.equal(exact.progressRatio, 1);
   assert.equal(exact.progressPct, 100);
-  assert.match(exact.statusLabel, /Final Screening/);
+  assert.match(exact.statusLabel, /Final Submission/);
 
-  const after = computeCountdown(localMs(2026, 12, 8, 14, 30, 0, 0));
+  const after = computeCountdown(localMs(2026, 12, 11, 14, 30, 0, 0));
   assert.equal(after.isReached, true);
+  assert.equal(after.isFinalHour, false);
   assert.equal(after.remainingMs, 0);
   assert.equal(after.progressRatio, 1);
   assert.equal(after.progressPct, 100);
+
+  const nextDay = computeCountdown(localMs(2026, 12, 12, 9, 0, 0, 0));
+  assert.equal(nextDay.isReached, true);
+  assert.equal(nextDay.remainingMs, 0);
+  assert.equal(nextDay.progressRatio, 1);
 });
 
-test('computeCountdown: progress bounds [0, 1] across Dec 8 & Date/invalid inputs', () => {
-  const startOfDay = computeCountdown(localMs(2026, 12, 8, 0, 0, 0, 0));
-  assert.equal(startOfDay.progressRatio, 0);
-  assert.equal(startOfDay.progressPct, 0);
-  assert.equal(startOfDay.hrs, 13);
-  assert.equal(startOfDay.mins, 0);
-  assert.equal(startOfDay.secs, 0);
-  assert.equal(startOfDay.isReached, false);
-  assert.equal(startOfDay.isFinalHour, false);
+test('computeCountdown: progress bounds [0, 1] across Dec 8..11 window & Date/invalid inputs', () => {
+  const startOfWindow = computeCountdown(localMs(2026, 12, 8, 0, 0, 0, 0));
+  assert.equal(startOfWindow.progressRatio, 0);
+  assert.equal(startOfWindow.progressPct, 0);
+  assert.equal(startOfWindow.hrs, 82);
+  assert.equal(startOfWindow.mins, 0);
+  assert.equal(startOfWindow.secs, 0);
+  assert.equal(startOfWindow.hStr, '82');
+  assert.equal(startOfWindow.mStr, '00');
+  assert.equal(startOfWindow.sStr, '00');
+  assert.equal(startOfWindow.isReached, false);
+  assert.equal(startOfWindow.isFinalHour, false);
 
-  for (let hour = 0; hour <= 15; hour++) {
-    for (const min of [0, 15, 30, 58]) {
-      const s = computeCountdown(localMs(2026, 12, 8, hour, min, 30, 0));
+  // Pre-window clamps progressRatio at 0 cleanly
+  const beforeWindow = computeCountdown(localMs(2026, 12, 7, 12, 0, 0, 0));
+  assert.equal(beforeWindow.progressRatio, 0);
+  assert.equal(beforeWindow.hrs, 94);
+  assert.equal(beforeWindow.hStr, '94');
+  assert.equal(beforeWindow.isReached, false);
+
+  // Monotonic progression across Dec 8 00:00 -> Dec 11 12:00
+  let prevRatio = -1;
+  for (let day = 8; day <= 11; day++) {
+    for (let hour = 0; hour < 24; hour += 3) {
+      const s = computeCountdown(localMs(2026, 12, day, hour, 30, 0, 0));
       assert.ok(Number.isFinite(s.progressRatio), 'progressRatio finite');
       assert.ok(s.progressRatio >= 0 && s.progressRatio <= 1, 'progressRatio in [0, 1]');
       assert.ok(s.progressPct >= 0 && s.progressPct <= 100, 'progressPct in [0, 100]');
       assert.ok(s.remainingMs >= 0, 'remainingMs non-negative');
+      assert.ok(s.progressRatio >= prevRatio, 'progressRatio must be non-decreasing across window');
+      prevRatio = s.progressRatio;
     }
   }
 
-  const fromDate = computeCountdown(new Date(2026, 11, 8, 12, 0, 0, 0));
+  const fromDate = computeCountdown(new Date(2026, 11, 10, 12, 0, 0, 0));
   assert.equal(fromDate.clockLabel, '12:00:00');
+  assert.equal(fromDate.hrs, 22);
+  assert.equal(fromDate.hStr, '22');
+
   const fromNaN = computeCountdown(Number.NaN);
   assert.ok(Number.isFinite(fromNaN.progressRatio));
   assert.ok(fromNaN.progressRatio >= 0 && fromNaN.progressRatio <= 1);

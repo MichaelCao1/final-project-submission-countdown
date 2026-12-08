@@ -5,12 +5,12 @@ import {
   MAX_HALVES,
   MAX_GIFTS,
   computeCountdown,
-} from './countdown_math.js?v=20261208-3';
+} from './countdown_math.js?v=20261208-4';
 import { createPerfMonitor } from './perf.js';
 import { createStudioRenderer } from './renderer.js';
-import { bakeStudioAssets } from './bake.js?v=20261208-3';
+import { bakeStudioAssets } from './bake.js?v=20261208-4';
 import { createPostProcess } from './postprocess.js';
-import { createStage3D } from './stage_3d.js?v=20261208-3';
+import { createStage3D } from './stage_3d.js?v=20261208-4';
 import { createAudioEngine } from './audio.js';
 import { createApplePhysics } from './apples_physics.js';
 
@@ -42,7 +42,6 @@ async function boot() {
   const loadingFillEl = document.getElementById('loadingFill');
   const loadingLabelEl = document.getElementById('loadingLabel');
 
-  const dateMetaEl = document.getElementById('dateMeta');
   const barScaleRowEl = document.getElementById('barScaleRow');
   const srTimerReadoutEl = document.getElementById('srTimerReadout');
 
@@ -130,7 +129,6 @@ async function boot() {
   let lastComboHitSeq = -1;
   let lastShownCombo = 0;
   let comboHideTimer = null;
-  let lastDateLabel = '';
   let lastSrReadout = '';
   let lastCountdown = computeCountdown(Date.now(), bonusTimeMs);
   let lastCountdownSyncMs = Date.now();
@@ -354,11 +352,6 @@ async function boot() {
       studio.lights.barAccentLight.position.x = meniscusX;
     }
 
-    if (dateMetaEl && state.dateLabel !== lastDateLabel) {
-      lastDateLabel = state.dateLabel;
-      dateMetaEl.textContent = state.dateLabel;
-    }
-
     const srText = `${state.hStr}:${state.mStr}:${state.sStr}`;
     if (srTimerReadoutEl && srText !== lastSrReadout) {
       lastSrReadout = srText;
@@ -492,7 +485,7 @@ async function boot() {
     const barRight = clamp(rawRightX, barLeft + minBarW, viewW - minMargin);
     const barWidth = Math.max(minBarW, barRight - barLeft);
 
-    // Anchor BOTH +1:00 bonus toast and 10s scam banner cleanly above the 3D FINAL / SCREENING mesh
+    // Anchor BOTH +1:00 bonus toast and 10s scam banner cleanly above the 3D FINAL / SUBMISSION mesh
     const scamBannerH = isCompact ? 34 : 38;
     const anchorX = clamp(titleCenterPx, viewW * 0.3, viewW * 0.7);
     bonusAnchorX = anchorX;
@@ -503,7 +496,7 @@ async function boot() {
       Math.max(58, titleTopPx - scamBannerH - 8)
     );
 
-    // Position "00:00 / 13:00" cleanly beneath the 3D glass capsule
+    // Position "Dec 8 / Fri 10:00" cleanly beneath the 3D glass capsule
     const scaleY = clamp(
       barBotPx + (isCompact ? 12 : 14),
       clockBotPx + 40,
